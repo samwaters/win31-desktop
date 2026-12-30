@@ -1,0 +1,37 @@
+#!/bin/sh
+# Runs the compositor under Xvfb inside the container and plays a scenario
+# against it. The scenario is a shell fragment; it can call
+#   shot NAME        save a screenshot as NAME.png
+#   client CMD...    start a program connected to the compositor
+# and drive the pointer and keyboard with xdotool.
+#
+# Usage: headless-session.sh BUILD_DIR OUTPUT_DIR SCENARIO [compositor options]
+set -eu
+build=$1
+out=$2
+scenario=$3
+shift 3
+
+mkdir -p "$out"
+export XDG_RUNTIME_DIR=/tmp/win31de-runtime
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+export DISPLAY=:99
+
+Xvfb :99 -screen 0 "${SCREEN:-1024x768}x24" -nolisten tcp >/dev/null 2>&1 &
+xvfb=$!
+sleep 1
+QT_QPA_PLATFORM=xcb "$build/win31de-compositor" --size "${SCREEN:-1024x768}" "$@" >"$out/compositor.log" 2>&1 &
+compositor=$!
+trap 'kill $compositor $xvfb 2>/dev/null || true' EXIT
+sleep "${STARTUP_WAIT:-3}"
+
+shot() {
+    import -window root "$out/$1.png"
+}
+client() {
+    env -u DISPLAY WAYLAND_DISPLAY=win31de-0 QT_QPA_PLATFORM=wayland "$@" >>"$out/clients.log" 2>&1 &
+}
+
+export WIN31DE_BUILD="$build"
+. "$scenario"

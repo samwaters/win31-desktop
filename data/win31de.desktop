@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Win31DE
+Comment=Windows 3.1 style desktop
+Exec=win31de-session
+TryExec=win31de-compositor
+Type=Application
+DesktopNames=Win31DE

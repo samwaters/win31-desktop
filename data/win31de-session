@@ -1,0 +1,21 @@
+#!/bin/sh
+# Starts Win31DE as a login session. Display managers run this through
+# /usr/share/wayland-sessions/win31de.desktop; it also works from a text
+# console.
+
+export XDG_CURRENT_DESKTOP=Win31DE
+export XDG_SESSION_DESKTOP=win31de
+export XDG_SESSION_TYPE=wayland
+
+# With no display server to run inside, draw straight to the screen through
+# KMS. Inside another session the compositor opens an ordinary window.
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-eglfs}"
+    export QT_QPA_EGLFS_INTEGRATION="${QT_QPA_EGLFS_INTEGRATION:-eglfs_kms}"
+    set -- --fullscreen "$@"
+fi
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- win31de-compositor "$@"
+fi
+exec win31de-compositor "$@"

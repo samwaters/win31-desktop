@@ -1,0 +1,110 @@
+#include <QCommandLineParser>
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QVariantMap>
+#include <cstdlib>
+
+#include "desktop_services.h"
+#include "global_keys.h"
+#include "icon_provider.h"
+#include "xwayland.h"
+
+namespace {
+
+QString loadFontFamily(const QString &resourcePath)
+{
+    const int id = QFontDatabase::addApplicationFont(resourcePath);
+    if (id < 0)
+        return {};
+    return QFontDatabase::applicationFontFamilies(id).value(0);
+}
+
+// The bundled fonts are bitmap fonts with a single strike each, so the pixel
+// sizes below are the only ones that render without scaling.
+QVariantMap chooseFonts()
+{
+    const QString system = loadFontFamily(QStringLiteral(":/fonts/system.ttf"));
+    const QString sans = loadFontFamily(QStringLiteral(":/fonts/ms_sans_serif.ttf"));
+    const bool pixelFonts = !system.isEmpty() && !sans.isEmpty();
+    const QString fallback = QStringLiteral("Liberation Sans");
+
+    return {
+        {QStringLiteral("pixelFonts"), pixelFonts},
+        {QStringLiteral("systemFamily"), pixelFonts ? system : fallback},
+        {QStringLiteral("systemPixelSize"), pixelFonts ? 16 : 13},
+        {QStringLiteral("systemBold"), !pixelFonts},
+        {QStringLiteral("sansFamily"), pixelFonts ? sans : fallback},
+        {QStringLiteral("sansPixelSize"), pixelFonts ? 13 : 11},
+    };
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName(QStringLiteral("Win31DE"));
+    QGuiApplication::setOrganizationName(QStringLiteral("Win31DE"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(WIN31DE_VERSION));
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral("Windows 3.1 style Wayland desktop"));
+    parser.addHelpOption();
+    parser.addVersionOption();
+    const QCommandLineOption sizeOption(
+        QStringLiteral("size"),
+        QStringLiteral("Size of the output window when running nested, e.g. 1024x768."),
+        QStringLiteral("WxH"), QStringLiteral("1024x768"));
+    const QCommandLineOption fullScreenOption(
+        QStringLiteral("fullscreen"),
+        QStringLiteral("Cover the whole screen, as a login session does."));
+    const QCommandLineOption galleryOption(
+        QStringLiteral("gallery"),
+        QStringLiteral("Open the controls gallery at startup (for visual checks)."));
+    parser.addOption(sizeOption);
+    parser.addOption(fullScreenOption);
+    const QCommandLineOption noXwaylandOption(
+        QStringLiteral("no-xwayland"),
+        QStringLiteral("Do not start XWayland; X11 programs will not run."));
+    parser.addOption(galleryOption);
+    parser.addOption(noXwaylandOption);
+    parser.process(app);
+
+    int width = 1024;
+    int height = 768;
+    const QStringList sizeParts = parser.value(sizeOption).split(QLatin1Char('x'));
+    if (sizeParts.size() == 2 && sizeParts.at(0).toInt() >= 320 && sizeParts.at(1).toInt() >= 240) {
+        width = sizeParts.at(0).toInt();
+        height = sizeParts.at(1).toInt();
+    }
+
+    const QVariantMap startupOptions{
+        {QStringLiteral("width"), width},
+        {QStringLiteral("height"), height},
+        {QStringLiteral("fullScreen"), parser.isSet(fullScreenOption)},
+        {QStringLiteral("gallery"), parser.isSet(galleryOption)},
+        {QStringLiteral("xwayland"), !parser.isSet(noXwaylandOption)},
+    };
+
+    IconProvider::chooseTheme();
+
+    DesktopServices desktopServices;
+    GlobalKeys globalKeys;
+    XWayland xwayland;
+    QObject::connect(&xwayland, &XWayland::displayChanged, &desktopServices,
+                     [&desktopServices](const QString &display) { desktopServices.setX11Display(display); });
+    QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("icon"), new IconProvider);
+    engine.rootContext()->setContextProperty(QStringLiteral("desktopServices"), &desktopServices);
+    engine.rootContext()->setContextProperty(QStringLiteral("globalKeys"), &globalKeys);
+    engine.rootContext()->setContextProperty(QStringLiteral("xwayland"), &xwayland);
+    engine.rootContext()->setContextProperty(QStringLiteral("fontInfo"), chooseFonts());
+    engine.rootContext()->setContextProperty(QStringLiteral("startupOptions"), startupOptions);
+    engine.loadFromModule("Win31DE", "Main");
+    if (engine.rootObjects().isEmpty())
+        return EXIT_FAILURE;
+
+    return app.exec();
+}
