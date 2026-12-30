@@ -1,14 +1,20 @@
 #include <QCommandLineParser>
+#include <QCursor>
+#include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QStandardPaths>
 #include <QVariantMap>
 #include <cstdlib>
 
 #include "desktop_services.h"
+#include "decorations.h"
+#include "display_scale.h"
 #include "global_keys.h"
 #include "icon_provider.h"
+#include "pointer_shape.h"
 #include "xwayland.h"
 
 namespace {
@@ -40,6 +46,28 @@ QVariantMap chooseFonts()
     };
 }
 
+// Applications draw their own pointer while it is over them. Handing them a
+// cursor theme made from the desktop's pictures keeps it looking the same.
+void offerPointerTheme()
+{
+    QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtime.isEmpty())
+        runtime = QDir::tempPath();
+    const QString icons = runtime + QStringLiteral("/win31de/icons");
+    const QString theme = QStringLiteral("Win31DE");
+    if (!PointerShape::writeTheme(icons, theme))
+        return;
+
+    QString path = qEnvironmentVariable("XCURSOR_PATH");
+    if (path.isEmpty()) {
+        path = QDir::homePath() + QStringLiteral("/.local/share/icons:") + QDir::homePath()
+            + QStringLiteral("/.icons:/usr/share/icons:/usr/share/pixmaps");
+    }
+    qputenv("XCURSOR_PATH", (icons + QLatin1Char(':') + path).toLocal8Bit());
+    qputenv("XCURSOR_THEME", theme.toLocal8Bit());
+    qputenv("XCURSOR_SIZE", "32");
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -68,8 +96,13 @@ int main(int argc, char *argv[])
     const QCommandLineOption noXwaylandOption(
         QStringLiteral("no-xwayland"),
         QStringLiteral("Do not start XWayland; X11 programs will not run."));
+    const QCommandLineOption scaleOption(
+        QStringLiteral("scale"),
+        QStringLiteral("Magnify the desktop by a whole number. Without it the size is chosen from the screen."),
+        QStringLiteral("N"));
     parser.addOption(galleryOption);
     parser.addOption(noXwaylandOption);
+    parser.addOption(scaleOption);
     parser.process(app);
 
     int width = 1024;
@@ -89,9 +122,16 @@ int main(int argc, char *argv[])
     };
 
     IconProvider::chooseTheme();
+    offerPointerTheme();
+    // The pointer is part of the scene (see Main.qml), so the window system's
+    // own is switched off.
+    QGuiApplication::setOverrideCursor(QCursor(Qt::BlankCursor));
 
     DesktopServices desktopServices;
     GlobalKeys globalKeys;
+    DisplayScale displayScale(parser.value(scaleOption).toInt(), parser.isSet(fullScreenOption));
+    PointerShape pointerShape;
+    Decorations decorations;
     XWayland xwayland;
     QObject::connect(&xwayland, &XWayland::displayChanged, &desktopServices,
                      [&desktopServices](const QString &display) { desktopServices.setX11Display(display); });
@@ -100,6 +140,9 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("desktopServices"), &desktopServices);
     engine.rootContext()->setContextProperty(QStringLiteral("globalKeys"), &globalKeys);
     engine.rootContext()->setContextProperty(QStringLiteral("xwayland"), &xwayland);
+    engine.rootContext()->setContextProperty(QStringLiteral("displayScale"), &displayScale);
+    engine.rootContext()->setContextProperty(QStringLiteral("pointerShape"), &pointerShape);
+    engine.rootContext()->setContextProperty(QStringLiteral("decorations"), &decorations);
     engine.rootContext()->setContextProperty(QStringLiteral("fontInfo"), chooseFonts());
     engine.rootContext()->setContextProperty(QStringLiteral("startupOptions"), startupOptions);
     engine.loadFromModule("Win31DE", "Main");

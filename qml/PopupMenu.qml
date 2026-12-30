@@ -55,18 +55,23 @@ Item {
         if (isEnabled(current))
             triggered(items[current].action)
     }
-    // Returns true when a letter matched an item's mnemonic.
+    // Carries out the first enabled item with this mnemonic. Returns "done",
+    // "disabled" when only unavailable items have it, or "" for no match.
     function activateMnemonic(letter) {
+        var result = ""
         for (var i = 0; i < items.length; ++i) {
             var label = String(items[i].label || "")
             var marker = label.indexOf("&")
-            if (marker >= 0 && label.charAt(marker + 1).toLowerCase() === letter) {
+            if (marker < 0 || label.charAt(marker + 1).toLowerCase() !== letter)
+                continue
+            if (isEnabled(i)) {
                 current = i
                 activateCurrent()
-                return true
+                return "done"
             }
+            result = "disabled"
         }
-        return false
+        return result
     }
 
     readonly property int contentHeight: {

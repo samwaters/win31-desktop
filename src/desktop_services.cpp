@@ -12,6 +12,7 @@
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QUrl>
+#include <QWaylandSeat>
 
 #include "icon_provider.h"
 
@@ -141,6 +142,7 @@ QProcessEnvironment DesktopServices::clientEnvironment() const
     environment.insert(QStringLiteral("MOZ_ENABLE_WAYLAND"), QStringLiteral("1"));
     environment.remove(QStringLiteral("QT_QUICK_BACKEND"));
     environment.remove(QStringLiteral("QT_QPA_EGLFS_INTEGRATION"));
+    environment.remove(QStringLiteral("QT_QPA_EGLFS_HIDECURSOR"));
     if (m_x11Display.isEmpty())
         environment.remove(QStringLiteral("DISPLAY"));
     else
@@ -298,6 +300,12 @@ QVariantMap DesktopServices::systemInfo() const
         {QStringLiteral("kernel"), QSysInfo::kernelType() + QLatin1Char(' ') + QSysInfo::kernelVersion()},
         {QStringLiteral("freeKilobytes"), freeKilobytes},
     };
+}
+
+void DesktopServices::releaseKeyboard(QObject *seat)
+{
+    if (auto *waylandSeat = qobject_cast<QWaylandSeat *>(seat))
+        waylandSeat->setKeyboardFocus(nullptr);
 }
 
 void DesktopServices::endSession(const QString &action)

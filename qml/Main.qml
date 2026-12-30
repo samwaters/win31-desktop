@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtWayland.Compositor
 import QtWayland.Compositor.XdgShell
+import Win31DE
 
 // The compositor: one output showing the desktop, with Program Manager and
 // a framed window for every application surface.
@@ -24,6 +25,8 @@ WaylandCompositor {
     }
 
     onCreatedChanged: {
+        if (created)
+            decorations.start(compositor)
         if (created && startupOptions.xwayland)
             xwayland.start(compositor)
     }
@@ -38,6 +41,7 @@ WaylandCompositor {
             compositor.forget(xWindows, window)
             compositor.forget(xPopups, window)
         }
+        function onStartingChanged() { output.announce() }
     }
 
     XdgShell {
@@ -47,16 +51,52 @@ WaylandCompositor {
                 startMinimized: programManager.claimMinimized(xdgSurface.surface.client.processId)
             })
         }
+        // A menu belongs to the window it was opened from; a sub-menu is
+        // looked after by the menu above it.
+        onPopupCreated: (popup, xdgSurface) => {
+            var list = WindowManager.windows
+            for (var i = 0; i < list.length; ++i) {
+                if (list[i].shellSurface === popup.parentXdgSurface) {
+                    list[i].addPopup(xdgSurface)
+                    return
+                }
+            }
+        }
     }
     XdgDecorationManagerV1 {
         preferredMode: XdgToplevel.ServerSideDecoration
     }
 
+    XdgOutputManagerV1 {
     WaylandOutput {
+        id: output
+
+        // XWayland takes its screen size from the logical size below, but
+        // only reads it when the output itself next reports a change, which
+        // Qt does not send after it. Changing the model name makes it.
+        property int announcements: 0
+        function announce() { announcements += 1 }
+
         sizeFollowsWindow: true
+        // Applications draw at the same magnification as the desktop.
+        scaleFactor: screen.uiScale
+        physicalSize: Qt.size(Math.round(scene.width * 25.4 / 96), Math.round(scene.height * 25.4 / 96))
+        manufacturer: "Win31DE"
+        model: "Screen " + announcements
+
+        XdgOutputV1 {
+            name: "WIN31DE-1"
+            logicalPosition: Qt.point(0, 0)
+            logicalSize: Qt.size(scene.width, scene.height)
+        }
 
         window: Window {
             id: screen
+
+            // The desktop is laid out in original-size pixels and magnified
+            // as a whole, never so far that less than a VGA screen is left.
+            readonly property int largestScale: Math.max(1, Math.min(Math.floor(width / 640), Math.floor(height / 480)))
+            readonly property int uiScale: Math.max(1, Math.min(displayScale.scale, largestScale))
 
             width: startupOptions.width
             height: startupOptions.height
@@ -67,6 +107,9 @@ WaylandCompositor {
             Binding { target: WindowManager; property: "desktop"; value: desktop }
             Binding { target: WindowManager; property: "overlay"; value: overlay }
             Binding { target: WindowManager; property: "seat"; value: compositor.defaultSeat }
+            Binding { target: WindowManager; property: "uiScale"; value: screen.uiScale }
+            Binding { target: WindowManager; property: "pointerX"; value: pointer.mouseX }
+            Binding { target: WindowManager; property: "pointerY"; value: pointer.mouseY }
             Binding { target: globalKeys; property: "enabled"; value: WindowManager.modalCount === 0 && !systemMenu.visible }
             Binding { target: globalKeys; property: "switching"; value: switchBox.switching }
 
@@ -88,6 +131,18 @@ WaylandCompositor {
                     if (WindowManager.activeWindow)
                         WindowManager.systemMenuRequested(WindowManager.activeWindow, true)
                 }
+                function onScaleStepRequested(delta) {
+                    // Stepping up from the largest size that fits does nothing.
+                    if (delta < 0 || screen.uiScale < screen.largestScale)
+                        displayScale.step(screen.uiScale + delta - displayScale.scale)
+                }
+                function onScaleResetRequested() { displayScale.reset() }
+            }
+            Binding {
+                target: pointerShape
+                property: "forcedShape"
+                value: systemMenu.mode === "move" || systemMenu.mode === "size" ? Qt.SizeAllCursor
+                     : WindowManager.busy ? Qt.WaitCursor : -1
             }
             Connections {
                 target: WindowManager
@@ -108,12 +163,25 @@ WaylandCompositor {
                 }
             }
 
+            Item {
+            id: scene
+
+            width: Math.floor(screen.width / screen.uiScale)
+            height: Math.floor(screen.height / screen.uiScale)
+            scale: screen.uiScale
+            transformOrigin: Item.TopLeft
+            onWidthChanged: Qt.callLater(scene.resized)
+            onHeightChanged: Qt.callLater(scene.resized)
+            function resized() {
+                WindowManager.fitToDesktop()
+                output.announce()
+            }
+
             WaylandMouseTracker {
                 id: pointer
 
                 anchors.fill: parent
-                // Over an application, the application's own cursor is drawn.
-                windowSystemCursorEnabled: !clientCursor.visible
+                windowSystemCursorEnabled: true
 
                 Item {
                     id: desktop
@@ -173,15 +241,36 @@ WaylandCompositor {
                     }
                 }
 
-                WaylandCursorItem {
-                    id: clientCursor
-                    inputEventsEnabled: false
+                // Over an application, the application's own pointer is drawn.
+                // Qt sizes application surfaces in screen pixels, hence the
+                // reduction back to desktop units.
+                Item {
                     x: pointer.mouseX
                     y: pointer.mouseY
-                    seat: compositor.defaultSeat
-                    visible: surface !== null && WindowManager.clientHover > 0
+                    scale: 1 / screen.uiScale
+                    transformOrigin: Item.TopLeft
+
+                    WaylandCursorItem {
+                        id: clientCursor
+                        inputEventsEnabled: false
+                        seat: compositor.defaultSeat
+                        visible: surface !== null && WindowManager.clientHover > 0
+                    }
+                }
+                // Everywhere else the desktop draws the pointer itself, so it
+                // does not depend on the graphics driver providing one.
+                PixelGlyph {
+                    x: pointer.mouseX - pointerShape.hotX
+                    y: pointer.mouseY - pointerShape.hotY
+                    width: implicitWidth
+                    height: implicitHeight
+                    visible: !clientCursor.visible && (startupOptions.fullScreen || pointer.containsMouse)
+                    rows: pointerShape.rows
+                    colors: ({ "#": "#000000", "W": "#ffffff" })
                 }
             }
+            }
         }
+    }
     }
 }

@@ -15,7 +15,7 @@ WindowFrame {
     function takeFocus() {
         forceActiveFocus()
         if (WindowManager.seat)
-            WindowManager.seat.keyboardFocus = null
+            desktopServices.releaseKeyboard(WindowManager.seat)
     }
     function applyGeometry(left, top, newWidth, newHeight) {
         x = left

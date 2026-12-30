@@ -70,6 +70,7 @@ FocusScope {
         return -1
     }
     // Moves to the control with this mnemonic and, for buttons, presses it.
+    // Returns whether a control had it.
     function activateMnemonic(letter) {
         for (var i = 0; i < focusChain.length; ++i) {
             var item = focusChain[i]
@@ -77,9 +78,16 @@ FocusScope {
                 item.forceActiveFocus()
                 if (typeof item.clicked === "function")
                     item.clicked()
-                return
+                return true
             }
         }
+        return false
+    }
+    // As in the original, a letter needs no Alt while the focus is on a
+    // button or box, which has no use for typed text itself.
+    function focusTakesText() {
+        var index = focusIndex()
+        return index >= 0 && typeof focusChain[index].clicked !== "function"
     }
     function moveFocus(direction) {
         var target = nextFocusable(focusIndex(), direction)
@@ -117,9 +125,10 @@ FocusScope {
             dialog.moveFocus(1)
         } else if (event.key === Qt.Key_Backtab) {
             dialog.moveFocus(-1)
-        } else if (((event.modifiers & Qt.AltModifier) || plainMnemonics)
-                   && event.key >= Qt.Key_A && event.key <= Qt.Key_Z) {
-            activateMnemonic(String.fromCharCode(event.key).toLowerCase())
+        } else if (event.key >= Qt.Key_A && event.key <= Qt.Key_Z
+                   && ((event.modifiers & Qt.AltModifier) || plainMnemonics || !focusTakesText())) {
+            if (!activateMnemonic(String.fromCharCode(event.key).toLowerCase()))
+                return
         } else {
             return
         }

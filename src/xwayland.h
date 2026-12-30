@@ -31,6 +31,7 @@ class XWindow final : public QObject
     Q_PROPERTY(QSize minimumSize READ minimumSize NOTIFY hintsChanged)
     Q_PROPERTY(bool resizable READ resizable NOTIFY hintsChanged)
     Q_PROPERTY(bool dialog READ dialog NOTIFY hintsChanged)
+    Q_PROPERTY(bool decorated READ decorated NOTIFY hintsChanged)
     Q_PROPERTY(qint64 processId READ processId NOTIFY hintsChanged)
 
 public:
@@ -46,6 +47,9 @@ public:
     QSize minimumSize() const { return m_minimumSize; }
     bool resizable() const { return m_resizable; }
     bool dialog() const { return m_dialog; }
+    // False for a program that draws its own title bar and asks the window
+    // manager to add none.
+    bool decorated() const { return m_decorated; }
     qint64 processId() const { return m_processId; }
 
     // Where the window's contents are on the screen. X11 programs place
@@ -70,6 +74,10 @@ signals:
     void fullScreenRequested(bool enable);
     void minimizeRequested();
     void activateRequested();
+    // The program asks the desktop to move (8) or size (0 to 7, clockwise
+    // from the top-left corner) its window with the mouse button that is
+    // down; any other value ends that.
+    void moveResizeRequested(int direction);
 
 private:
     friend class XWayland;
@@ -96,6 +104,7 @@ private:
     QSize m_minimumSize;
     bool m_resizable = true;
     bool m_dialog = false;
+    bool m_decorated = true;
     qint64 m_processId = 0;
     QList<xcb_atom_t> m_protocols;
 };
@@ -148,6 +157,8 @@ private:
         NetWmWindowType,
         NetWmWindowTypeDialog,
         NetActiveWindow,
+        NetWmMoveresize,
+        MotifWmHints,
         NetSupported,
         NetSupportingWmCheck,
         AtomCount

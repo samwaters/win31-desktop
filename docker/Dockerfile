@@ -24,4 +24,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libxcb1-dev libxcb-composite0-dev libxcb-xfixes0-dev \
     && rm -rf /var/lib/apt/lists/*
 
+
+# GTK programs for checking title bars: plain windows (which can leave the
+# title bar to the desktop) and header-bar windows (which always draw their own).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gtk-3-examples gtk-4-examples zenity dbus-x11 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

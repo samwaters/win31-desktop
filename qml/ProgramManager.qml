@@ -552,6 +552,8 @@ DesktopWindow {
             return
         }
         var processId = desktopServices.launch(command, workingDir, terminal)
+        if (processId > 0)
+            WindowManager.showBusy()
         if (processId <= 0)
             return
         if (minimized)
@@ -869,11 +871,8 @@ DesktopWindow {
         }
     }
     function keyLetter(event) {
-        if (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
-            return String.fromCharCode(event.key).toLowerCase()
-        if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
-            return String.fromCharCode(event.key)
-        return ""
+        var letter = WindowManager.keyLetter(event)
+        return /^[a-z0-9]$/.test(letter) ? letter : ""
     }
 
     readonly property var menus: {
@@ -1146,7 +1145,7 @@ DesktopWindow {
             else return
         } else if (shift && event.key === Qt.Key_F5) cascadeGroups()
         else if (shift && event.key === Qt.Key_F4) tileGroups()
-        else if (event.key === Qt.Key_F10) menuBar.open(0)
+        else if (event.key === Qt.Key_F10) menuBar.arm(0)
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) openSelection()
         else if (event.key === Qt.Key_Delete) deleteSelection()
         else if (event.key === Qt.Key_F7) moveCopy(false)
@@ -1161,8 +1160,9 @@ DesktopWindow {
     }
     Keys.onReleased: (event) => {
         if (event.key === Qt.Key_Alt && altPending) {
+            // Alt on its own highlights the first menu and waits for a key.
             altPending = false
-            menuBar.open(0)
+            menuBar.arm(0)
             event.accepted = true
         }
     }

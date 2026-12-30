@@ -4,7 +4,8 @@
 #include <QSet>
 
 // Key combinations that belong to the desktop rather than to whichever
-// window has the keyboard: Alt+Tab, Alt+Esc, Ctrl+Esc, Alt+F4, Alt+Space.
+// window has the keyboard: Alt+Tab, Alt+Esc, Ctrl+Esc, Alt+F4, Alt+Space,
+// and Ctrl+Alt with +, - or 0 to change the size of the whole desktop.
 // They are taken before the focused item, or a client, can see them.
 class GlobalKeys final : public QObject
 {
@@ -26,6 +27,8 @@ signals:
     void taskListRequested();
     void closeRequested();
     void systemMenuRequested();
+    void scaleStepRequested(int delta);
+    void scaleResetRequested();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

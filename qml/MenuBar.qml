@@ -7,52 +7,69 @@ FocusScope {
     id: bar
 
     property var menus: []
+    // Keyboard menu mode, as in the original: `openIndex` is the highlighted
+    // title, and `dropped` says whether its menu is showing. Alt or F10
+    // highlights the first title without dropping it; a letter, Enter or an
+    // arrow then drops a menu.
     property int openIndex: -1
+    property bool dropped: false
     property int leading: 0          // space kept free before the first title
     readonly property bool isOpen: openIndex >= 0
     signal triggered(string action)
     signal aboutToOpen()
     signal closed()
 
-    function open(index) {
+    function select(index, drop) {
         if (index < 0 || index >= menus.length)
             return
-        aboutToOpen()
+        if (!isOpen)
+            aboutToOpen()
         openIndex = index
-        var title = titleRepeater.itemAt(index)
-        var origin = title.mapToItem(layer, 0, Theme.menuHeight)
-        popup.x = Math.round(origin.x)
-        popup.y = Math.round(origin.y)
-        popup.items = menus[index].items
-        popup.selectFirst()
+        dropped = drop
+        if (drop) {
+            var title = titleRepeater.itemAt(index)
+            var origin = title.mapToItem(layer, 0, Theme.menuHeight)
+            popup.x = Math.round(origin.x)
+            popup.y = Math.round(origin.y)
+            popup.items = menus[index].items
+            popup.selectFirst()
+        }
         forceActiveFocus()
     }
+    // Highlights a title without dropping its menu.
+    function arm(index) { select(index, false) }
+    function open(index) { select(index, true) }
     function close() {
         if (!isOpen)
             return
         openIndex = -1
+        dropped = false
         closed()
     }
     function toggle(index) {
-        if (openIndex === index)
+        if (openIndex === index && dropped)
             close()
         else
             open(index)
     }
     function step(direction) {
-        open((openIndex + direction + menus.length) % menus.length)
+        select((openIndex + direction + menus.length) % menus.length, dropped)
     }
-    // Opens the menu whose title has this mnemonic; returns whether one did.
-    function openMnemonic(letter) {
+    function titleIndex(letter) {
         for (var i = 0; i < menus.length; ++i) {
             var label = menus[i].label
             var marker = label.indexOf("&")
-            if (marker >= 0 && label.charAt(marker + 1).toLowerCase() === letter) {
-                open(i)
-                return true
-            }
+            if (marker >= 0 && label.charAt(marker + 1).toLowerCase() === letter)
+                return i
         }
-        return false
+        return -1
+    }
+    // Opens the menu whose title has this mnemonic; returns whether one did.
+    function openMnemonic(letter) {
+        var index = titleIndex(letter)
+        if (index >= 0)
+            open(index)
+        return index >= 0
     }
 
     implicitHeight: Theme.menuHeight + 1
@@ -118,6 +135,7 @@ FocusScope {
 
         PopupMenu {
             id: popup
+            visible: bar.dropped
             onTriggered: (action) => {
                 bar.close()
                 bar.triggered(action)
@@ -133,13 +151,30 @@ FocusScope {
     Keys.onPressed: (event) => {
         if (!isOpen)
             return
-        if (event.key === Qt.Key_Escape) close()
-        else if (event.key === Qt.Key_Left) step(-1)
-        else if (event.key === Qt.Key_Right) step(1)
-        else if (event.key === Qt.Key_Up) popup.move(-1)
-        else if (event.key === Qt.Key_Down) popup.move(1)
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) popup.activateCurrent()
-        else if (event.text.length === 1 && event.text > " ") popup.activateMnemonic(event.text.toLowerCase())
+        var letter = WindowManager.keyLetter(event)
+        if (event.key === Qt.Key_Alt || event.key === Qt.Key_F10) {
+            close()
+        } else if (event.key === Qt.Key_Left) {
+            step(-1)
+        } else if (event.key === Qt.Key_Right) {
+            step(1)
+        } else if (!dropped) {
+            if (event.key === Qt.Key_Escape) close()
+            else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down
+                     || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) open(openIndex)
+            else if (letter !== "") openMnemonic(letter)
+        } else if (event.key === Qt.Key_Escape) {
+            // Back to the bar, with the title still highlighted.
+            dropped = false
+        } else if (event.key === Qt.Key_Up) {
+            popup.move(-1)
+        } else if (event.key === Qt.Key_Down) {
+            popup.move(1)
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            popup.activateCurrent()
+        } else if (letter !== "" && popup.activateMnemonic(letter) === "disabled") {
+            close()
+        }
         event.accepted = true
     }
 }

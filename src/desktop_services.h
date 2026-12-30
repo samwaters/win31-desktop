@@ -62,6 +62,11 @@ public:
     // "logout", "shutdown" or "restart".
     Q_INVOKABLE void endSession(const QString &action);
 
+    // Tells the application holding the keyboard that it has lost it, when
+    // one of the desktop's own windows becomes active. The seat offers no way
+    // to do this from QML.
+    Q_INVOKABLE void releaseKeyboard(QObject *seat);
+
 signals:
     void launchFailed(const QString &message);
 

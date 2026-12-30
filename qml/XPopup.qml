@@ -11,6 +11,9 @@ WaylandQuickItem {
     x: xwindow.x
     y: xwindow.y
     surface: xwindow.surface
+    transformOrigin: Item.TopLeft
+    scale: 1 / WindowManager.uiScale
+    smooth: false
     focusOnClick: false
 
     HoverHandler {

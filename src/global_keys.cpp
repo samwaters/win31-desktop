@@ -39,6 +39,20 @@ bool GlobalKeys::handlePress(int key, Qt::KeyboardModifiers modifiers)
         emit switchCancelled();
         return true;
     }
+    if (alt && control) {
+        if (key == Qt::Key_Plus || key == Qt::Key_Equal) {
+            emit scaleStepRequested(1);
+            return true;
+        }
+        if (key == Qt::Key_Minus || key == Qt::Key_Underscore) {
+            emit scaleStepRequested(-1);
+            return true;
+        }
+        if (key == Qt::Key_0 || key == Qt::Key_ParenRight) {
+            emit scaleResetRequested();
+            return true;
+        }
+    }
     if (!m_enabled)
         return false;
 

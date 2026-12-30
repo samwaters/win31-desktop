@@ -13,6 +13,9 @@ Item {
     property string title: ""
     property bool active: true
     property string frameStyle: "sizable"   // "sizable", "border" or "dialog"
+    // Off for a program that draws its own title bar: the frame is then just
+    // the border, so the window does not carry two title bars.
+    property bool showCaption: true
     property bool sysMenu: true
     property bool mdiChild: false
     property bool minBox: false
@@ -37,7 +40,7 @@ Item {
     readonly property int lineOffset: isSizable ? Theme.sizeBorder : isDialog ? Theme.dialogFrame : 0
     readonly property int leftInset: lineOffset + 1
     readonly property int rightInset: lineOffset + 1
-    readonly property int topInset: lineOffset + Theme.captionHeight
+    readonly property int topInset: lineOffset + (showCaption ? Theme.captionHeight : 1)
     readonly property int bottomInset: lineOffset + 1
 
     // Caption row: 18 pixels of content between the frame line and the
@@ -48,6 +51,8 @@ Item {
     readonly property int buttonCount: (minBox ? 1 : 0) + (maxBox ? 1 : 0)
     readonly property int titleLeft: capLeft + (sysMenu ? Theme.captionButton + 1 : 0)
     readonly property int titleRight: capRight - buttonCount * (Theme.captionButton + 1)
+    // Where the system menu drops from.
+    readonly property int menuTop: showCaption ? capTop + Theme.captionButton + 1 : topInset
 
     signal activated()
     signal minimizeRequested()
@@ -101,6 +106,7 @@ Item {
 
     // Line between the caption and the client area.
     Rectangle {
+        visible: frame.showCaption
         x: frame.capLeft
         y: frame.capTop + Theme.captionButton
         width: frame.capRight - frame.capLeft
@@ -111,7 +117,7 @@ Item {
     // System-menu box.
     Rectangle {
         id: systemBox
-        visible: frame.sysMenu
+        visible: frame.sysMenu && frame.showCaption
         x: frame.capLeft
         y: frame.capTop
         width: Theme.captionButton
@@ -134,7 +140,7 @@ Item {
         }
     }
     Rectangle {
-        visible: frame.sysMenu
+        visible: frame.sysMenu && frame.showCaption
         x: frame.capLeft + Theme.captionButton
         y: frame.capTop
         width: 1
@@ -145,6 +151,7 @@ Item {
     // Title bar.
     Rectangle {
         id: titleBar
+        visible: frame.showCaption
         x: frame.titleLeft
         y: frame.capTop
         width: Math.max(0, frame.titleRight - frame.titleLeft)
@@ -188,6 +195,7 @@ Item {
     }
 
     Row {
+        visible: frame.showCaption
         x: frame.titleRight
         y: frame.capTop
         CaptionButton {
@@ -291,11 +299,14 @@ Item {
     }
 
     // Any press inside the window activates it, then carries on to whatever
-    // was under the pointer.
+    // was under the pointer. A mouse area normally brings an arrow pointer
+    // with it, which would hide the shapes of the items beneath; resetting
+    // the shape removes it.
     MouseArea {
         anchors.fill: parent
         z: 1000
         acceptedButtons: Qt.AllButtons
+        cursorShape: undefined
         onPressed: (mouse) => {
             frame.activated()
             mouse.accepted = false

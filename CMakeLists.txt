@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Win31DE VERSION 0.2.0 LANGUAGES CXX)
+project(Win31DE VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,10 +20,16 @@ qt_add_executable(win31de-compositor
     src/desktop_entry.h
     src/desktop_services.cpp
     src/desktop_services.h
+    src/decorations.cpp
+    src/decorations.h
+    src/display_scale.cpp
+    src/display_scale.h
     src/global_keys.cpp
     src/global_keys.h
     src/icon_provider.cpp
     src/icon_provider.h
+    src/pointer_shape.cpp
+    src/pointer_shape.h
     src/xwayland.cpp
     src/xwayland.h
 )
@@ -104,6 +110,11 @@ qt_add_resources(win31de-compositor "fonts"
     FILES
         assets/fonts/system.ttf
         assets/fonts/ms_sans_serif.ttf
+)
+
+# GTK programs ask through this protocol whether the desktop draws title bars.
+qt6_generate_wayland_protocol_server_sources(win31de-compositor
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/server-decoration.xml
 )
 
 target_include_directories(win31de-compositor PRIVATE src)

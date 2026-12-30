@@ -15,6 +15,14 @@ QtObject {
     property int modalCount: 0
     property int placementCount: 0
     property int clientHover: 0      // client surfaces under the pointer
+    property int uiScale: 1          // magnification of the whole desktop
+    property real pointerX: 0        // where the pointer is on the desktop
+    property real pointerY: 0
+    property bool busy: false        // a program is starting: show the hourglass
+    property Timer busyTimer: Timer {
+        interval: 4000
+        onTriggered: manager.busy = false
+    }
 
     signal systemMenuRequested(Item window, bool fromKeyboard)
     signal taskListRequested()
@@ -23,6 +31,35 @@ QtObject {
     function register(window) {
         windows = windows.concat([window])
         activate(window)
+        busy = false
+    }
+    // Shows the hourglass until the program's window arrives, or gives up.
+    function showBusy() {
+        busy = true
+        busyTimer.restart()
+    }
+    // After the desktop changes size: keeps maximized windows filling it,
+    // and every other window and icon within reach.
+    function fitToDesktop() {
+        if (!desktop || desktop.width <= 0 || desktop.height <= 0)
+            return
+        var parked = false
+        for (var i = 0; i < windows.length; ++i) {
+            var window = windows[i]
+            if (window.minimized) {
+                parked = true
+            } else if (window.maximized) {
+                var hidden = window.lineOffset
+                window.applyGeometry(-hidden, -hidden, desktop.width + 2 * hidden, desktop.height + 2 * hidden)
+            } else {
+                var left = Math.max(0, Math.min(window.x, desktop.width - Math.min(window.width, 120)))
+                var top = Math.max(0, Math.min(window.y, desktop.height - Theme.captionHeight - Theme.sizeBorder))
+                if (left !== window.x || top !== window.y)
+                    window.applyGeometry(left, top, window.width, window.height)
+            }
+        }
+        if (parked)
+            arrangeIcons()
     }
     function unregister(window) {
         windows = windows.filter(function (entry) { return entry !== window })
@@ -30,6 +67,18 @@ QtObject {
             activeWindow = null
             activateTopmost()
         }
+    }
+
+    // The letter or digit a key press stands for in a menu or dialog, in
+    // lower case, whether or not Alt is held; "" for any other key.
+    function keyLetter(event) {
+        if (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
+            return String.fromCharCode(event.key).toLowerCase()
+        if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
+            return String.fromCharCode(event.key)
+        if (event.text.length === 1 && event.text > " ")
+            return event.text.toLowerCase()
+        return ""
     }
 
     // Front-most first.
@@ -196,6 +245,23 @@ QtObject {
     }
 
     // Default position for a new window: a short diagonal run.
+    // Brings a newly shown window back from beyond the right or bottom edge.
+    // One larger than the desktop is asked to fit; it may have a minimum
+    // size that does not.
+    function keepOnDesktop(window) {
+        if (!desktop || window.maximized)
+            return
+        var fitWidth = Math.min(window.width, desktop.width)
+        var fitHeight = Math.min(window.height, desktop.height)
+        var left = Math.min(window.x, Math.max(0, desktop.width - fitWidth))
+        var top = Math.min(window.y, Math.max(0, desktop.height - fitHeight))
+        if (fitWidth !== window.width || fitHeight !== window.height) {
+            window.applyGeometry(left, top, fitWidth, fitHeight)
+        } else {
+            window.x = left
+            window.y = top
+        }
+    }
     function nextPlacement() {
         var slot = placementCount++ % 8
         var stepSize = Theme.captionHeight + Theme.sizeBorder

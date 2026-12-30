@@ -12,6 +12,8 @@ export XDG_SESSION_TYPE=wayland
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
     export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-eglfs}"
     export QT_QPA_EGLFS_INTEGRATION="${QT_QPA_EGLFS_INTEGRATION:-eglfs_kms}"
+    # The desktop draws its own pointer; the driver's is not used.
+    export QT_QPA_EGLFS_HIDECURSOR=1
     set -- --fullscreen "$@"
 fi
 

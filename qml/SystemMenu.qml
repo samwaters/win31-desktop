@@ -17,7 +17,7 @@ FocusScope {
         var anchor = window.menuAnchor()
         var origin = anchor ? anchor
                    : window.minimized ? window.iconAnchor()
-                   : window.mapToItem(menu, window.capLeft, window.capTop + Theme.captionButton + 1)
+                   : window.mapToItem(menu, window.capLeft, window.menuTop)
         var left = Math.round(origin.x)
         var top = window.minimized && !anchor ? Math.round(origin.y) - popup.height : Math.round(origin.y)
         popup.x = Math.max(0, Math.min(menu.width - popup.width, left))
@@ -126,11 +126,12 @@ FocusScope {
 
     Keys.onPressed: (event) => {
         if (mode === "menu") {
-            if (event.key === Qt.Key_Escape) close()
+            var letter = WindowManager.keyLetter(event)
+            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Alt || event.key === Qt.Key_F10) close()
             else if (event.key === Qt.Key_Up) popup.move(-1)
             else if (event.key === Qt.Key_Down) popup.move(1)
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) popup.activateCurrent()
-            else if (event.text.length === 1 && event.text > " ") popup.activateMnemonic(event.text.toLowerCase())
+            else if (letter !== "" && popup.activateMnemonic(letter) === "disabled") close()
         } else if (mode === "move" || mode === "size") {
             var distance = (event.modifiers & Qt.ControlModifier) ? 1 : 8
             if (event.key === Qt.Key_Left) nudge(-distance, 0)

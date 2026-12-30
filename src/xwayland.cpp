@@ -1,5 +1,7 @@
 #include "xwayland.h"
 
+#include "pointer_shape.h"
+
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QSocketNotifier>
@@ -37,6 +39,8 @@ const char *const atomNames[] = {
     "_NET_WM_WINDOW_TYPE",
     "_NET_WM_WINDOW_TYPE_DIALOG",
     "_NET_ACTIVE_WINDOW",
+    "_NET_WM_MOVERESIZE",
+    "_MOTIF_WM_HINTS",
     "_NET_SUPPORTED",
     "_NET_SUPPORTING_WM_CHECK",
 };
@@ -47,7 +51,8 @@ constexpr quint32 normalState = 1;
 constexpr quint32 iconicState = 3;
 constexpr quint32 minimumSizeHint = 1 << 4;
 constexpr quint32 maximumSizeHint = 1 << 5;
-constexpr quint16 leftPointerGlyph = 68;
+// Motif hints: the flag saying the decorations field is set.
+constexpr quint32 motifDecorationsHint = 1 << 1;
 
 void closeOnExec(int fd)
 {
@@ -65,6 +70,63 @@ QList<quint32> toCardinals(const QByteArray &value)
         list.append(entry);
     }
     return list;
+}
+
+// The pointer shown over X11 windows that do not choose their own: the
+// desktop's arrow, as a two-colour X cursor.
+xcb_cursor_t createArrowCursor(xcb_connection_t *connection, xcb_window_t root)
+{
+    const PointerPicture &picture = PointerShape::picture(Qt::ArrowCursor);
+    int width = 0;
+    for (const QString &row : picture.rows)
+        width = qMax(width, int(row.size()));
+    const int height = int(picture.rows.size());
+
+    // Bitmaps travel in the server's own bit and byte order.
+    const xcb_setup_t *setup = xcb_get_setup(connection);
+    const int unit = setup->bitmap_format_scanline_unit;
+    const int pad = setup->bitmap_format_scanline_pad;
+    const int stride = ((width + pad - 1) / pad) * (pad / 8);
+    QByteArray shape(stride * height, '\0');
+    QByteArray mask(stride * height, '\0');
+    const auto setBit = [&](QByteArray &bits, int x, int y) {
+        int bit = x % unit;
+        if (setup->bitmap_format_bit_order == XCB_IMAGE_ORDER_MSB_FIRST)
+            bit = unit - 1 - bit;
+        int byte = bit / 8;
+        if (setup->image_byte_order == XCB_IMAGE_ORDER_MSB_FIRST)
+            byte = unit / 8 - 1 - byte;
+        bits[y * stride + (x / unit) * (unit / 8) + byte] |= char(1 << (bit % 8));
+    };
+    for (int y = 0; y < height; ++y) {
+        const QString &row = picture.rows.at(y);
+        for (int x = 0; x < int(row.size()); ++x) {
+            if (row.at(x) == QLatin1Char('#'))
+                setBit(shape, x, y);
+            if (row.at(x) == QLatin1Char('#') || row.at(x) == QLatin1Char('W'))
+                setBit(mask, x, y);
+        }
+    }
+
+    const xcb_pixmap_t shapePixmap = xcb_generate_id(connection);
+    const xcb_pixmap_t maskPixmap = xcb_generate_id(connection);
+    const xcb_gcontext_t context = xcb_generate_id(connection);
+    xcb_create_pixmap(connection, 1, shapePixmap, root, quint16(width), quint16(height));
+    xcb_create_pixmap(connection, 1, maskPixmap, root, quint16(width), quint16(height));
+    xcb_create_gc(connection, context, shapePixmap, 0, nullptr);
+    xcb_put_image(connection, XCB_IMAGE_FORMAT_XY_PIXMAP, shapePixmap, context, quint16(width), quint16(height),
+                  0, 0, 0, 1, quint32(shape.size()), reinterpret_cast<const uint8_t *>(shape.constData()));
+    xcb_put_image(connection, XCB_IMAGE_FORMAT_XY_PIXMAP, maskPixmap, context, quint16(width), quint16(height),
+                  0, 0, 0, 1, quint32(mask.size()), reinterpret_cast<const uint8_t *>(mask.constData()));
+
+    // Set bits are black, the rest of the mask white.
+    const xcb_cursor_t cursor = xcb_generate_id(connection);
+    xcb_create_cursor(connection, cursor, shapePixmap, maskPixmap, 0, 0, 0, 0xffff, 0xffff, 0xffff,
+                      quint16(picture.hotX), quint16(picture.hotY));
+    xcb_free_gc(connection, context);
+    xcb_free_pixmap(connection, shapePixmap);
+    xcb_free_pixmap(connection, maskPixmap);
+    return cursor;
 }
 
 } // namespace
@@ -227,6 +289,9 @@ void XWindow::readHints()
     const QList<quint32> types = toCardinals(m_owner->property(m_id, m_owner->m_atoms[XWayland::NetWmWindowType]));
     m_dialog = (!owner.isEmpty() && owner.first() != XCB_NONE)
         || types.contains(m_owner->m_atoms[XWayland::NetWmWindowTypeDialog]);
+    // Programs that draw their own title bar say so with the Motif hints.
+    const QList<quint32> motif = toCardinals(m_owner->property(m_id, m_owner->m_atoms[XWayland::MotifWmHints]));
+    m_decorated = !(motif.size() >= 3 && (motif.at(0) & motifDecorationsHint) && motif.at(2) == 0);
     const QList<quint32> pid = toCardinals(m_owner->property(m_id, m_owner->m_atoms[XWayland::NetWmPid]));
     m_processId = pid.isEmpty() ? 0 : pid.first();
     emit hintsChanged();
@@ -405,13 +470,8 @@ bool XWayland::connectWindowManager()
     // Gives every top-level window its own Wayland surface.
     xcb_composite_redirect_subwindows(m_connection, m_root, XCB_COMPOSITE_REDIRECT_MANUAL);
 
-    const xcb_font_t font = xcb_generate_id(m_connection);
-    const xcb_cursor_t cursor = xcb_generate_id(m_connection);
-    xcb_open_font(m_connection, font, 6, "cursor");
-    xcb_create_glyph_cursor(m_connection, cursor, font, font, leftPointerGlyph, leftPointerGlyph + 1,
-                            0, 0, 0, 0xffff, 0xffff, 0xffff);
+    const xcb_cursor_t cursor = createArrowCursor(m_connection, m_root);
     xcb_change_window_attributes(m_connection, m_root, XCB_CW_CURSOR, &cursor);
-    xcb_close_font(m_connection, font);
 
     // A window of our own identifies the window manager to programs.
     m_wmWindow = xcb_generate_id(m_connection);
@@ -427,7 +487,7 @@ bool XWayland::connectWindowManager()
     const xcb_atom_t supported[] = {
         m_atoms[NetWmName], m_atoms[NetWmState], m_atoms[NetWmStateFullscreen],
         m_atoms[NetWmStateMaximizedVert], m_atoms[NetWmStateMaximizedHorz], m_atoms[NetActiveWindow],
-        m_atoms[NetWmWindowType], m_atoms[NetWmWindowTypeDialog],
+        m_atoms[NetWmWindowType], m_atoms[NetWmWindowTypeDialog], m_atoms[NetWmMoveresize],
     };
     xcb_change_property(m_connection, XCB_PROP_MODE_REPLACE, m_root, m_atoms[NetSupported], XCB_ATOM_ATOM,
                         32, sizeof supported / sizeof supported[0], supported);
@@ -610,7 +670,8 @@ void XWayland::handleEvent(xcb_generic_event_t *event)
         else if (changed->atom == XCB_ATOM_WM_CLASS)
             window->readClass();
         else if (changed->atom == XCB_ATOM_WM_NORMAL_HINTS || changed->atom == XCB_ATOM_WM_TRANSIENT_FOR
-                 || changed->atom == m_atoms[NetWmWindowType] || changed->atom == m_atoms[NetWmPid])
+                 || changed->atom == m_atoms[NetWmWindowType] || changed->atom == m_atoms[NetWmPid]
+                 || changed->atom == m_atoms[MotifWmHints])
             window->readHints();
         else if (changed->atom == m_atoms[WmProtocols])
             window->readProtocols();
@@ -640,6 +701,13 @@ void XWayland::handleConfigureRequest(xcb_configure_request_event_t *event)
         geometry.setWidth(event->width);
     if (!fixedSize && (event->value_mask & XCB_CONFIG_WINDOW_HEIGHT))
         geometry.setHeight(event->height);
+
+    // Remembered at once: the next request may arrive before the server has
+    // reported this one, and would otherwise be answered with the old size.
+    if (window && geometry != window->m_geometry) {
+        window->m_geometry = geometry;
+        emit window->geometryChanged();
+    }
 
     const quint32 values[] = {quint32(geometry.x()), quint32(geometry.y()),
                               quint32(geometry.width()), quint32(geometry.height()), 0};
@@ -691,6 +759,8 @@ void XWayland::handleClientMessage(xcb_client_message_event_t *event)
             emit window->minimizeRequested();
     } else if (event->type == m_atoms[NetActiveWindow]) {
         emit window->activateRequested();
+    } else if (event->type == m_atoms[NetWmMoveresize]) {
+        emit window->moveResizeRequested(int(data[2]));
     }
 }
 

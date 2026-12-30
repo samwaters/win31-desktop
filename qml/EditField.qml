@@ -30,6 +30,7 @@ FocusScope {
         height: parent.height - 2
         clip: true
 
+        HoverHandler { cursorShape: Qt.IBeamCursor }
         TextInput {
             id: input
             width: parent.width - 1

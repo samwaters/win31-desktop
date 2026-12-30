@@ -18,7 +18,8 @@ mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 export DISPLAY=:99
 
-Xvfb :99 -screen 0 "${SCREEN:-1024x768}x24" -nolisten tcp >/dev/null 2>&1 &
+# XVFB_OPTIONS can add, for example, "-dpi 192" to imitate a dense screen.
+Xvfb :99 -screen 0 "${SCREEN:-1024x768}x24" -nolisten tcp ${XVFB_OPTIONS:-} >/dev/null 2>&1 &
 xvfb=$!
 sleep 1
 QT_QPA_PLATFORM=xcb "$build/win31de-compositor" --size "${SCREEN:-1024x768}" "$@" >"$out/compositor.log" 2>&1 &
@@ -27,7 +28,29 @@ trap 'kill $compositor $xvfb 2>/dev/null || true' EXIT
 sleep "${STARTUP_WAIT:-3}"
 
 shot() {
-    import -window root "$out/$1.png"
+    # A second try covers shared folders that briefly refuse to create a
+    # file whose name was deleted from the other side.
+    import -window root "$out/$1.png" 2>/dev/null || import -window root "$out/$1.png"
+}
+# With POINTER_SCALE set, pointer positions in a scenario are multiplied by
+# it, so a scenario written for the plain desktop also runs magnified
+# (for example SCREEN=2048x1536 POINTER_SCALE=2 with --scale 2).
+xdotool() {
+    remaining=$#
+    scaled=0
+    while [ "$remaining" -gt 0 ]; do
+        argument=$1
+        shift
+        remaining=$((remaining - 1))
+        if [ "$scaled" -gt 0 ]; then
+            argument=$((argument * ${POINTER_SCALE:-1}))
+            scaled=$((scaled - 1))
+        elif [ "$argument" = mousemove ]; then
+            scaled=2
+        fi
+        set -- "$@" "$argument"
+    done
+    command xdotool "$@"
 }
 client() {
     env -u DISPLAY WAYLAND_DISPLAY=win31de-0 QT_QPA_PLATFORM=wayland "$@" >>"$out/clients.log" 2>&1 &
