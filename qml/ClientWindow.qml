@@ -211,7 +211,15 @@ DesktopWindow {
 
             HoverHandler {
                 id: hover
-                onHoveredChanged: WindowManager.clientHover += hovered ? 1 : -1
+                onHoveredChanged: {
+                    WindowManager.clientHover += hovered ? 1 : -1
+                    if (hovered)
+                        Qt.callLater(surfaceItem.pointerCame)
+                }
+            }
+            function pointerCame() {
+                if (hover.hovered)
+                    desktopServices.pointerEntered(surfaceItem, hover.point.position)
             }
             // A window closed under the pointer never reports the pointer leaving.
             Component.onDestruction: {
@@ -240,7 +248,15 @@ DesktopWindow {
 
             HoverHandler {
                 id: popupHover
-                onHoveredChanged: WindowManager.clientHover += hovered ? 1 : -1
+                onHoveredChanged: {
+                    WindowManager.clientHover += hovered ? 1 : -1
+                    if (hovered)
+                        Qt.callLater(popupItem.pointerCame)
+                }
+            }
+            function pointerCame() {
+                if (popupHover.hovered)
+                    desktopServices.pointerEntered(popupItem, popupHover.point.position)
             }
             Component.onDestruction: {
                 if (popupHover.hovered)

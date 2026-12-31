@@ -1,5 +1,68 @@
 # Changelog
 
+## 1.05 — 2026-12-31
+
+The mouse wheel, windows that are covered, program icons, groups by category,
+and the Drives window. Everything has been checked in the Linux container at
+normal and double size; Drives against a stand-in for the disk service, and
+the wheel also on a virtual mouse through the login seat. The Debian, Fedora
+and openSUSE packages build with the new requirements. None of it has been
+confirmed on hardware yet.
+
+### Added
+
+- **Drives.** A window that starts as an icon next to Network. It lists the
+  removable drives that are plugged in (USB sticks and disks, memory cards,
+  discs), one line per partition, with size, used and free space and whether
+  each is mounted, and mounts or unmounts the selected one. Close and Alt+F4
+  put it back to an icon. A drive that is plugged in appears in the list and
+  nothing more: it is not mounted by itself and nothing is announced.
+- It works through UDisks on the system D-Bus, where polkit decides who may
+  mount, so it needs no extra group and no root. Refusals, and a drive that
+  is still in use, are reported in a message box. Encrypted drives are listed
+  but cannot be unlocked.
+- **Groups by category.** Installed programs are sorted the way a desktop
+  menu sorts them: Main, Accessories and Games as before, and Development,
+  Education, Graphics, Internet, Multimedia, Office and Science, with
+  Applications left for what fits nowhere else. A group is only made when it
+  has something in it. An existing set-up is sorted once: programs the
+  desktop recognises move out of Applications; items made by hand stay.
+- Test scenarios `wheel.sh`, `hover.sh`, `groups.sh` and `drives.sh`, a
+  stand-in for UDisks (`tests/fake-udisks.py`), and a wheel step in the seat
+  input check.
+
+### Changed
+
+- **Program icons.** Icons are now found by the desktop's own lookup across
+  every installed icon theme, instead of through Qt and one theme, and SVG
+  icons are drawn directly. Programs whose only icon is an SVG, or lives in
+  a theme other than the current one, used to get the generic picture.
+  `WIN31DE_ICON_THEME` names the theme to try first.
+- New build requirements: Qt's DBus and Svg modules and `xcb-xtest`. UDisks
+  (`udisks2`) is recommended by the packages.
+
+### Fixed
+
+- **The mouse wheel did not scroll X11 programs.** Xwayland ignores the wheel
+  in the form Qt's compositor sends it. The wheel is now given to X11
+  programs as the wheel buttons they expect.
+- **Two-finger scrolling on a touchpad did nothing in a login session.** Only
+  events from a real wheel were passed on; finger and continuous scrolling
+  now are too.
+- **A window behind another still saw the pointer.** Moving over Program
+  Manager, or any of the desktop's own windows, with an application behind
+  it made that application react (highlights, tooltips) and set the pointer
+  shape. A window now only sees the pointer where it is not covered, and the
+  wheel no longer falls through to the window behind either.
+- **On a magnified desktop, a window that came under a still pointer was
+  told the wrong pointer position.** A window that opened under the pointer,
+  or was switched to with Alt+Tab, believed the pointer to be twice as far
+  across until the mouse next moved, so turning the wheel straight away
+  scrolled nothing or the wrong part. The right position now follows at
+  once.
+- A group that was open while new groups were made could come back to an
+  icon on top of one of theirs. It now takes the next free place.
+
 ## 1.04 — 2026-12-31
 
 Double-clicking the system menu box, and packages. The double-click has been

@@ -210,11 +210,29 @@ DesktopWindow {
 
         HoverHandler {
             id: hover
-            onHoveredChanged: WindowManager.clientHover += hovered ? 1 : -1
+            onHoveredChanged: {
+                WindowManager.clientHover += hovered ? 1 : -1
+                if (hovered)
+                    Qt.callLater(surfaceItem.pointerCame)
+            }
+        }
+        function pointerCame() {
+            if (hover.hovered)
+                desktopServices.pointerEntered(surfaceItem, hover.point.position)
         }
         Component.onDestruction: {
             if (hover.hovered)
                 WindowManager.clientHover -= 1
+        }
+
+        // XWayland ignores the wheel as Qt's seat sends it, so it is turned
+        // into the button presses X11 programs know (see XWayland.scroll).
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            cursorShape: undefined
+            enabled: xwayland.wheelButtons
+            onWheel: (wheel) => xwayland.scroll(wheel.angleDelta.x, wheel.angleDelta.y)
         }
     }
 }

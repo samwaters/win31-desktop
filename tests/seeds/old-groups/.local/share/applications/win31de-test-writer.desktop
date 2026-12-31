@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Word Writer
+Exec=xterm -T writer
+Icon=printer
+Categories=Office;WordProcessor;

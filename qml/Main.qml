@@ -278,6 +278,8 @@ WaylandCompositor {
                     }
 
                     // Before Program Manager, which is then the one in front.
+                    // The first to park its icon is the last one listed.
+                    DrivesWindow {}
                     NetworkWindow {}
                     ProgramManager {
                         id: programManager

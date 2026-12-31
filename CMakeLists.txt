@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Win31DE VERSION 1.04 LANGUAGES C CXX)
+project(Win31DE VERSION 1.05 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,13 +18,13 @@ else()
     set(WIN31DE_REPORTED_VERSION "${WIN31DE_VERSION}")
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick Widgets WaylandCompositor)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Gui Qml Quick Svg Widgets WaylandCompositor)
 # Qt's own translation of libinput events into key, mouse and touch events
 # (from qt6-base-private-dev). Private Qt API: rebuild after a Qt update.
 find_package(Qt6 6.5 REQUIRED COMPONENTS InputSupportPrivate)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(WIN31DE_X11 REQUIRED IMPORTED_TARGET xcb xcb-composite wayland-server)
-pkg_check_modules(WIN31DE_SEAT REQUIRED IMPORTED_TARGET libseat libinput libudev libdrm)
+pkg_check_modules(WIN31DE_X11 REQUIRED IMPORTED_TARGET xcb xcb-composite xcb-xtest wayland-server)
+pkg_check_modules(WIN31DE_SEAT REQUIRED IMPORTED_TARGET libseat libinput>=1.19 libudev libdrm)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -38,6 +38,8 @@ qt_add_executable(win31de-compositor
     src/decorations.h
     src/display_scale.cpp
     src/display_scale.h
+    src/drives.cpp
+    src/drives.h
     src/global_keys.cpp
     src/global_keys.h
     src/icon_provider.cpp
@@ -80,6 +82,7 @@ set(WIN31DE_QML_TYPES
     DesktopIcon
     DesktopWindow
     DialogWindow
+    DrivesWindow
     EditField
     ExitDialog
     FontsDialog
@@ -166,9 +169,11 @@ target_compile_definitions(win31de-compositor PRIVATE WIN31DE_VERSION="${WIN31DE
 
 target_link_libraries(win31de-compositor PRIVATE
     Qt6::Core
+    Qt6::DBus
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    Qt6::Svg
     Qt6::WaylandCompositor
     Qt6::GuiPrivate
     Qt6::InputSupportPrivate

@@ -10,7 +10,7 @@ Item {
     readonly property var kinds: ({
         "progman": progman, "group": group, "terminal": terminal, "files": files,
         "demo": demo, "calendar": calendar, "notepad": notepad, "setup": setup,
-        "network": network, "control": control, "color": colorIcon, "fonts": fonts,
+        "network": network, "drives": drives, "control": control, "color": colorIcon, "fonts": fonts,
         "mouse": mouse, "desktop": desktopIcon, "keyboard": keyboard, "datetime": datetime,
         "cursors": cursors, "exclamation": exclamation
     })
@@ -198,6 +198,26 @@ Item {
             Rectangle { x: 23; y: 28; width: 2; height: 2; color: "#000000" }
             Rectangle { x: 9; y: 16; width: 1; height: 13; color: "#ffff00" }
             Rectangle { x: 9; y: 29; width: 14; height: 1; color: "#ffff00" }
+        }
+    }
+
+    // Drives: a disk drive with a diskette in front of it.
+    Component {
+        id: drives
+        Item {
+            Rectangle { x: 4; y: 6; width: 27; height: 13; color: "#808080" }
+            Rectangle { x: 2; y: 4; width: 27; height: 13; color: "#c0c0c0"; border.color: "#000000" }
+            Rectangle { x: 3; y: 5; width: 25; height: 1; color: "#ffffff" }
+            Rectangle { x: 6; y: 9; width: 17; height: 3; color: "#000000" }
+            Rectangle { x: 7; y: 10; width: 15; height: 1; color: "#808080" }
+            Rectangle { x: 24; y: 12; width: 3; height: 2; color: "#00ff00"; border.color: "#000000" }
+            Rectangle { x: 12; y: 15; width: 16; height: 16; color: "#000000" }
+            Rectangle { x: 13; y: 16; width: 14; height: 14; color: "#000080" }
+            Rectangle { x: 16; y: 16; width: 8; height: 5; color: "#c0c0c0" }
+            Rectangle { x: 21; y: 17; width: 2; height: 3; color: "#000080" }
+            Rectangle { x: 15; y: 23; width: 10; height: 7; color: "#ffffff" }
+            Rectangle { x: 16; y: 25; width: 8; height: 1; color: "#808080" }
+            Rectangle { x: 16; y: 27; width: 8; height: 1; color: "#808080" }
         }
     }
 

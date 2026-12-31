@@ -160,6 +160,18 @@ DesktopWindow {
             }
         }
     }
+    // True when another group's icon has taken this group's place since it
+    // was opened.
+    function iconPlaceTaken(gid) {
+        var own = group(gid)
+        for (var i = 0; i < groupsModel.count; ++i) {
+            var other = groupsModel.get(i)
+            if (other.gid !== gid && other.minimized && other.ix >= 0
+                    && Math.abs(other.ix - own.ix) < cellWidth && Math.abs(other.iy - own.iy) < cellHeight)
+                return true
+        }
+        return false
+    }
     function activateGroup(gid) {
         var index = groupIndex(gid)
         if (index < 0)
@@ -195,7 +207,7 @@ DesktopWindow {
         var index = groupIndex(gid)
         if (index < 0 || groupsModel.get(index).minimized)
             return
-        if (groupsModel.get(index).ix < 0)
+        if (groupsModel.get(index).ix < 0 || iconPlaceTaken(gid))
             parkGroup(gid)
         if (gid === activeGid)
             childMaximized = false
@@ -628,16 +640,42 @@ DesktopWindow {
 
     // ---- Installed applications ---------------------------------------------
 
-    function groupForCategories(categories) {
+    // Main and Accessories are as in Windows. Everything else is sorted the
+    // way desktop menus sort it, by the categories an application declares.
+    readonly property var categoryGroups: ({
+        "Development": "Development", "Education": "Education", "Graphics": "Graphics",
+        "Network": "Internet", "AudioVideo": "Multimedia", "Audio": "Multimedia", "Video": "Multimedia",
+        "Office": "Office", "Science": "Science"
+    })
+    // The order new groups are made in, and so the order of their icons.
+    readonly property var groupOrder: ["Main", "Accessories", "Games", "StartUp", "Development", "Education",
+                                       "Graphics", "Internet", "Multimedia", "Office", "Science", "Applications"]
+
+    function groupNameForCategories(categories) {
         function has(name) { return categories.indexOf(name) >= 0 }
         if (has("TerminalEmulator") || has("FileManager") || has("Settings") || has("System")
                 || has("PackageManager"))
-            return groupNamed("Main")
+            return "Main"
         if (has("Game"))
-            return groupNamed("Games")
+            return "Games"
+        // The first category that names a group; an application lists its
+        // main one first.
+        for (var i = 0; i < categories.length; ++i) {
+            var name = categoryGroups[categories[i]]
+            if (name)
+                return name
+        }
         if (has("Utility") || has("Accessibility"))
-            return groupNamed("Accessories")
-        return groupNamed("Applications")
+            return "Accessories"
+        return "Applications"
+    }
+    // Makes the groups in `names` that do not exist yet, in the usual order.
+    function ensureGroups(names) {
+        var wanted = names.slice().sort(function (a, b) {
+            return groupOrder.indexOf(a) - groupOrder.indexOf(b)
+        })
+        for (var i = 0; i < wanted.length; ++i)
+            groupNamed(wanted[i])
     }
     // Adds a program item for every installed application that has none yet.
     function importApplications() {
@@ -646,26 +684,73 @@ DesktopWindow {
         for (var i = 0; i < itemsModel.count; ++i)
             known[itemsModel.get(i).command] = true
         var applications = desktopServices.applications()
-        var added = 0
+        var fresh = []
+        var names = []
         for (var j = 0; j < applications.length; ++j) {
             var entry = applications[j]
             if (known[entry.command])
                 continue
             known[entry.command] = true
-            addItem(groupForCategories(entry.categories), {
-                name: entry.name, command: entry.command, workingDir: entry.workingDir,
-                icon: entry.icon !== "" ? entry.icon : "builtin:program", terminal: entry.terminal
-            })
-            added++
+            var name = groupNameForCategories(entry.categories)
+            if (names.indexOf(name) < 0)
+                names.push(name)
+            fresh.push({ group: name, entry: entry })
         }
-        return added
+        ensureGroups(names)
+        for (var k = 0; k < fresh.length; ++k) {
+            var application = fresh[k].entry
+            addItem(groupNamed(fresh[k].group), {
+                name: application.name, command: application.command, workingDir: application.workingDir,
+                icon: application.icon !== "" ? application.icon : "builtin:program",
+                terminal: application.terminal
+            })
+        }
+        return fresh.length
+    }
+    // Earlier versions put every application that was not a tool or a game
+    // into one Applications group. This sorts that group into the others,
+    // once; what the system no longer knows about stays where it is.
+    function sortApplicationsGroup() {
+        var source = -1
+        for (var g = 0; g < groupsModel.count; ++g) {
+            if (groupsModel.get(g).name.toLowerCase() === "applications")
+                source = groupsModel.get(g).gid
+        }
+        if (source < 0)
+            return
+        var categories = {}
+        var applications = desktopServices.applications()
+        for (var a = 0; a < applications.length; ++a)
+            categories[applications[a].command] = applications[a].categories
+        var moves = []
+        var names = []
+        var indices = itemsOf(source)
+        for (var i = 0; i < indices.length; ++i) {
+            var entry = itemsModel.get(indices[i])
+            if (!categories[entry.command])
+                continue
+            var name = groupNameForCategories(categories[entry.command])
+            if (name === "Applications")
+                continue
+            if (names.indexOf(name) < 0)
+                names.push(name)
+            moves.push({ iid: entry.iid, group: name })
+        }
+        if (moves.length === 0)
+            return
+        ensureGroups(names)
+        for (var m = 0; m < moves.length; ++m)
+            moveItemTo(moves[m].iid, groupNamed(moves[m].group), null)
+        if (itemsOf(source).length === 0)
+            removeGroup(source)
+        else
+            arrange(source)
     }
     function createDefaults() {
         var main = addGroup("Main", false)
         var accessories = addGroup("Accessories", true)
         addGroup("Games", true)
         addGroup("StartUp", true)
-        addGroup("Applications", true)
         addItem(main, { name: "Set Up Applications", command: "win31de:setup", icon: "builtin:setup" })
         var demo = desktopServices.demoClientCommand()
         if (demo !== "")
@@ -719,7 +804,7 @@ DesktopWindow {
                          x: program.px, y: program.py })
         }
         desktopServices.saveState({
-            version: 2, nextId: nextId,
+            version: 3, nextId: nextId,
             options: { autoArrange: autoArrange, minimizeOnUse: minimizeOnUse, saveSettings: saveSettings },
             window: savedLayout.window, childMaximized: savedLayout.childMaximized,
             activeGid: savedLayout.activeGid, groups: groups, items: items
@@ -793,7 +878,11 @@ DesktopWindow {
                 }
             }
         }
-        if (firstRun || older)
+        // And those saved before applications had groups of their own.
+        var unsorted = !firstRun && !(state.version >= 3)
+        if (unsorted)
+            sortApplicationsGroup()
+        if (firstRun || older || unsorted)
             save(firstRun)
     }
 

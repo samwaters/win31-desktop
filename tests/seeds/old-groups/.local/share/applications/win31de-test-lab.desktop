@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Laboratory
+Exec=xterm -T lab
+Icon=scanner
+Categories=Science;

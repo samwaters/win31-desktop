@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Sums
+Exec=xterm -T sums
+Icon=input-keyboard
+Categories=Utility;Calculator;

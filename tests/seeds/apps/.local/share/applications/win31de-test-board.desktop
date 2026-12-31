@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Board Game
+Exec=xterm -T board
+Icon=input-gaming
+Categories=Game;BoardGame;

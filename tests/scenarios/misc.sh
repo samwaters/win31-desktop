@@ -14,7 +14,7 @@ xdotool key alt+o; sleep 0.3; xdotool key m; sleep 0.3
 xdotool mousemove 104 205 click --repeat 2 --delay 80 1; sleep 2.5; shot 06-minimize-on-use
 xdotool key alt+F4; sleep 0.8
 # Leave, put a clock in the StartUp group, and start again.
-xdotool mousemove 112 715 click --repeat 2 --delay 80 1; sleep 0.6
+xdotool mousemove 187 715 click --repeat 2 --delay 80 1; sleep 0.6
 xdotool key alt+f; sleep 0.3; xdotool key x; sleep 0.4; xdotool key Return; sleep 1.5
 python3 - <<'PY'
 import json, os

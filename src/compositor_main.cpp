@@ -12,6 +12,7 @@
 #include "desktop_services.h"
 #include "decorations.h"
 #include "display_scale.h"
+#include "drives.h"
 #include "global_keys.h"
 #include "icon_provider.h"
 #include "font_catalog.h"
@@ -143,6 +144,7 @@ int main(int argc, char *argv[])
     offerPointerTheme(pointerShape);
     Decorations decorations;
     Network network;
+    Drives drives;
     XWayland xwayland;
     InputSettings inputSettings(seatInput.data());
     FontCatalog fontCatalog(&settings);
@@ -162,6 +164,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("pointerShape"), &pointerShape);
     engine.rootContext()->setContextProperty(QStringLiteral("decorations"), &decorations);
     engine.rootContext()->setContextProperty(QStringLiteral("network"), &network);
+    engine.rootContext()->setContextProperty(QStringLiteral("drives"), &drives);
     engine.rootContext()->setContextProperty(QStringLiteral("seatInput"), seatInput.data());
     engine.rootContext()->setContextProperty(QStringLiteral("fontInfo"), chooseFonts());
     engine.rootContext()->setContextProperty(QStringLiteral("startupOptions"), startupOptions);

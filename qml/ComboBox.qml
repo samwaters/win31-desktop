@@ -144,6 +144,8 @@ FocusScope {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            onWheel: (wheel) => { wheel.accepted = true }
             onPressed: combo.close()
         }
         ListBox {

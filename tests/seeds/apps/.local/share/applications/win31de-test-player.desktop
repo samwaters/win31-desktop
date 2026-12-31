@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+Exec=xterm -T player
+Icon=audio-headphones
+Categories=AudioVideo;Player;

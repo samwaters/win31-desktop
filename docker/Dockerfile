@@ -44,4 +44,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         network-manager iproute2 \
     && rm -rf /var/lib/apt/lists/*
 
+# Icons drawn from SVG files, the mouse wheel for X11 programs, and the Drives
+# window: Qt's SVG and D-Bus libraries, the X test extension, and for testing
+# a private message bus with a stand-in for the disk service.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        qt6-svg-dev libxcb-xtest0-dev \
+        dbus-daemon python3-dbus python3-gi \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

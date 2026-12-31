@@ -77,6 +77,18 @@ while True:
             elif command == "click":
                 button(arguments[0], 1)
                 button(arguments[0], 0)
+            elif command == "dclick":
+                for _ in range(2):
+                    button(arguments[0], 1)
+                    button(arguments[0], 0)
+                    time.sleep(0.08)
+            elif command == "wheel":
+                # Notches of the wheel: positive is away from the hand.
+                notches = int(arguments[0])
+                for _ in range(abs(notches)):
+                    mouse.write(e.EV_REL, e.REL_WHEEL, 1 if notches > 0 else -1)
+                    mouse.syn()
+                    time.sleep(0.05)
             elif command == "down":
                 key(arguments[0], 1)
             elif command == "up":

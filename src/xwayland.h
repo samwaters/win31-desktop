@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPoint>
 #include <QPointer>
 #include <QRect>
 #include <QSize>
@@ -116,6 +117,8 @@ class XWayland final : public QObject
     Q_OBJECT
     Q_PROPERTY(bool starting READ starting NOTIFY startingChanged)
     Q_PROPERTY(QString display READ display NOTIFY displayChanged)
+    // Whether scroll() can turn the wheel for X11 programs.
+    Q_PROPERTY(bool wheelButtons READ wheelButtons NOTIFY displayChanged)
 
 public:
     explicit XWayland(QObject *parent = nullptr);
@@ -126,7 +129,15 @@ public:
     // The X11 display name, such as ":1"; empty while there is none.
     QString display() const { return m_display; }
 
+    bool wheelButtons() const { return m_wheelButtons; }
+
     Q_INVOKABLE void start(QObject *compositor);
+    // Turns the wheel for the X11 program under the pointer. The amounts are
+    // as Qt gives them: 120 for a notch, positive away from the user or to
+    // the left. XWayland only acts on the Wayland form of the wheel when the
+    // seat is a newer version than Qt's, so the X11 form is sent instead:
+    // presses of buttons 4 to 7.
+    Q_INVOKABLE void scroll(int horizontal, int vertical);
 
 signals:
     void startingChanged();
@@ -190,6 +201,8 @@ private:
     QByteArray m_displayText;
     QString m_display;
     bool m_starting = false;
+    bool m_wheelButtons = false;
+    QPoint m_wheelRemainder;
     xcb_window_t m_root = XCB_NONE;
     xcb_window_t m_wmWindow = XCB_NONE;
     xcb_window_t m_focus = XCB_NONE;

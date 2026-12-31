@@ -26,6 +26,19 @@ if [ -n "${HOME_SEED:-}" ]; then
     cp -a "$HOME_SEED"/. "$HOME"/
 fi
 
+# With FAKE_UDISKS set, a stand-in for the disk service (tests/fake-udisks.py)
+# runs on a bus of its own, and the desktop is pointed at that bus. `disks
+# COMMAND` then plugs a drive in or pulls it out (see the stand-in).
+if [ -n "${FAKE_UDISKS:-}" ]; then
+    disk_bus=$(dbus-daemon --session --fork --print-address)
+    export WIN31DE_UDISKS_BUS="$disk_bus"
+    mkfifo /tmp/win31de-disks
+    DBUS_SESSION_BUS_ADDRESS="$disk_bus" python3 "$(dirname "$0")/../tests/fake-udisks.py" \
+        /tmp/win31de-media /tmp/win31de-disks >"$out/disks.log" 2>&1 &
+    sleep 1
+fi
+disks() { echo "$1" >/tmp/win31de-disks; }
+
 # XVFB_OPTIONS can add, for example, "-dpi 192" to imitate a dense screen.
 Xvfb :99 -screen 0 "${SCREEN:-1024x768}x24" -nolisten tcp ${XVFB_OPTIONS:-} >/dev/null 2>&1 &
 xvfb=$!

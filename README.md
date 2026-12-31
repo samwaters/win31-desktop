@@ -54,9 +54,18 @@ Wine (see `assets/fonts/README.md`).
   - The StartUp group is run when the session starts.
 - **Linux integration.** "Set Up Applications" in the Main group (and the
   Browse dialog's installed-applications list) reads the system's `.desktop`
-  files, with their icons from the icon theme. Programs that ask for a
-  terminal are started in one. Exit Windows ends the session and, where
-  systemd allows it, can shut down or restart the computer.
+  files and sorts the programs into groups by their category: Main (terminals,
+  file managers, settings and system tools), Accessories, Games, Development,
+  Education, Graphics, Internet, Multimedia, Office and Science, with
+  Applications for whatever fits nowhere else. A group is only made when
+  something goes in it. Each program is shown with its own icon, looked up in
+  every installed icon theme (PNG, SVG or XPM); see "Icons" below. Programs
+  that ask for a terminal are started in one. Exit Windows ends the session
+  and, where systemd allows it, can shut down or restart the computer.
+- **Mouse wheel.** The wheel, and two-finger scrolling on a touchpad, scroll
+  Wayland and X11 programs and the desktop's own lists and group windows.
+  A window only gets the wheel, and only sees the pointer, where it is not
+  covered by another window.
 - **Network.** A "Network" icon sits at the bottom of the desktop from the
   start. Opened, it shows what the machine is connected to (connection,
   device, address and gateway) and the saved connections, each of which can
@@ -65,6 +74,13 @@ Wine (see `assets/fonts/README.md`).
   for its password when it needs one), joins a hidden network by name, looks
   again on Rescan, and turns the card off and on. Closing it puts it back to
   an icon. It works through NetworkManager; see "Network" below.
+- **Drives.** A "Drives" icon sits next to it. Opened, it lists the removable
+  drives that are plugged in (USB sticks and disks, memory cards, discs) with
+  their size and whether they are mounted, and for a mounted one how much is
+  used and free. Mount and Unmount work on the selected drive. A drive that
+  is plugged in simply appears in the list: nothing is mounted by itself and
+  nothing pops up. Closing it puts it back to an icon. It works through
+  UDisks; see "Drives" below.
 - **Control Panel.** An item in the Main group opens Control Panel, a window
   of its own with the Color, Fonts, Mouse, Desktop, Keyboard, Date/Time and
   Cursors items, each a dialog laid out and worded as the original was. See
@@ -78,16 +94,16 @@ Program Manager's groups, items and layout are kept in
 
 ## Building
 
-Requirements: CMake 3.21+, a C and C++17 compiler, Qt 6.5 or newer (Core, Gui, Qml,
-Quick, Widgets, Wayland Compositor, and the private headers of Qt Base),
-`wayland-server`, `xcb`, `xcb-composite`, and for the login session's
+Requirements: CMake 3.21+, a C and C++17 compiler, Qt 6.5 or newer (Core, DBus, Gui,
+Qml, Quick, Svg, Widgets, Wayland Compositor, and the private headers of Qt
+Base), `wayland-server`, `xcb`, `xcb-composite`, `xcb-xtest`, and for the login session's
 keyboard and mouse `libseat`, `libinput`, `libudev` and `libdrm`. On Debian
 or Ubuntu:
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config \
-    qt6-base-dev qt6-declarative-dev qt6-wayland-dev libwayland-dev \
-    libxkbcommon-dev libxcb1-dev libxcb-composite0-dev \
+    qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev libwayland-dev \
+    libxkbcommon-dev libxcb1-dev libxcb-composite0-dev libxcb-xtest0-dev \
     qt6-base-private-dev libseat-dev libinput-dev libudev-dev libdrm-dev \
     libmtdev-dev libts-dev \
     qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtwayland-compositor \
@@ -150,11 +166,11 @@ a tag publishes them as a GitHub release, with that version's section of
 `CHANGELOG.md` as the notes:
 
 ```sh
-git tag v1.04
+git tag v1.05
 ```
 
 ```sh
-git push origin v1.04
+git push origin v1.05
 ```
 
 ## Running
@@ -233,6 +249,46 @@ says so and offers nothing else.
   administrator password, so where the system insists on one, the request
   fails with NetworkManager's message.
 - `WIN31DE_NMCLI` names a different `nmcli` program.
+
+### Drives
+
+The Drives window talks to UDisks (the `udisks2` package, which most desktop
+systems already have) over the system D-Bus. Without it the window says so
+and lists nothing.
+
+- It lists what UDisks calls removable: drives on USB, FireWire or a card
+  slot, and drives whose medium can be taken out. Internal disks are left
+  out, as are empty card readers. A drive with several partitions has one
+  line for each.
+- Mounting is UDisks' own: the drive appears below `/run/media/USER` (or
+  `/media/USER`), with the name of its label. The place is shown in the
+  window; there is no File Manager to open it with.
+- UDisks, through polkit, decides who may mount. An ordinary local login
+  session may mount removable drives by default, so no extra group and no
+  root are needed. There is no window for typing an administrator password,
+  so where the system insists on one, the request is refused and the window
+  says so.
+- Unmount waits until everything has been written. A drive that is still in
+  use (a program has a file open on it, or a terminal is in one of its
+  directories) is not unmounted, and the window says why.
+- Encrypted drives are listed but cannot be unlocked here, and a drive with
+  no file system cannot be formatted here.
+- Nothing is mounted when a drive is plugged in and nothing is announced. The
+  desktop only listens for changes while the window is open; opening it
+  reads the list afresh.
+- `WIN31DE_UDISKS_BUS` gives the address of another D-Bus to find UDisks on,
+  for testing.
+
+### Icons
+
+Program icons are looked up by name the way the freedesktop icon theme rules
+describe, in `~/.icons`, `~/.local/share/icons`, `/usr/share/icons` and
+`/usr/share/pixmaps`. The theme chosen in the GTK, Xfce or KDE settings is
+tried first, then `hicolor`, then every other installed theme, so an icon
+that exists anywhere on the system is found. `WIN31DE_ICON_THEME` names the
+theme to try first. Icons are drawn at 32 pixels from the nearest size the
+theme has; SVG icons are drawn by the desktop itself and need no Qt plugin.
+A program whose icon cannot be found keeps the generic program picture.
 
 ### Control Panel
 
@@ -362,10 +418,28 @@ and disconnects a saved wired connection over a pair of linked interfaces:
 sh scripts/docker-network.sh
 ```
 
+The Drives window plays against a stand-in for UDisks
+(`tests/fake-udisks.py`) on a D-Bus of its own. It offers a USB stick with
+two partitions, a memory card that may not be mounted, an encrypted disk, a
+blank stick, and an internal disk and an empty card reader that must not be
+listed; the scenario's `disks plug` and `disks unplug` put another stick in
+and take it out:
+
+```sh
+FAKE_UDISKS=1 sh scripts/docker-headless.sh tests/scenarios/drives.sh
+```
+
+`wheel.sh` scrolls a Wayland and an X11 program, and `hover.sh` checks that a
+window covered by Program Manager no longer sees the pointer. `groups.sh`
+opens every group; with `HOME_SEED=tests/seeds/apps` the home directory has a
+program for each category, and with `HOME_SEED=tests/seeds/old-groups` it has
+a Program Manager file saved by an older version, with everything in
+Applications, to show it being sorted.
+
 The login session's input path has its own check, which needs a privileged
 container to make virtual input devices. It runs the desktop as a user who
-may not open those devices, with `seatd` as the seat, then clicks, types and
-switches to a second session and back:
+may not open those devices, with `seatd` as the seat, then clicks, types,
+switches to a second session and back, and turns the mouse wheel over a list:
 
 ```sh
 sh scripts/docker-seat.sh
@@ -398,6 +472,14 @@ SCREEN=2048x1536 POINTER_SCALE=2 OUT_DIR=out/twice sh scripts/docker-headless.sh
   disconnecting a saved wired connection have been run against a real
   NetworkManager. WPA3-only and WEP networks are set up from their
   description in `nmcli`'s list and are the least certain.
+- **Drives is checked against a stand-in only.** The container has no disk
+  service and nothing to plug in, so listing, mounting, unmounting, refusals
+  and plugging in have been played against a script that imitates UDisks on
+  D-Bus. A real UDisks, real polkit rules and real drives have not been
+  tried. Optical discs are the least certain.
+- **Touchpad scrolling is unchecked.** The wheel has been turned on a virtual
+  mouse through the seat. Two-finger scrolling takes the same route from a
+  different kind of event, which the container cannot produce.
 - **Old Wayland seat version.** Qt's compositor module offers `wl_seat`
   version 4 and `wl_data_device_manager` version 1. Clients that insist on
   newer versions (the `foot` terminal is one) refuse to start.

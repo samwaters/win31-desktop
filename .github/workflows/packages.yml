@@ -5,7 +5,7 @@ name: Packages
 # a release with that version.
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ['v[0-9]*']
   pull_request:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
             script: scripts/build-rpm.sh
             file: '*.rpm'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # all tags, which the version number comes from
 
@@ -89,7 +89,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v5
 
       - uses: actions/download-artifact@v4
         with:

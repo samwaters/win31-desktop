@@ -3,7 +3,9 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPointF>
 #include <QProcessEnvironment>
+#include <QQuickItem>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -66,6 +68,14 @@ public:
     // one of the desktop's own windows becomes active. The seat offers no way
     // to do this from QML.
     Q_INVOKABLE void releaseKeyboard(QObject *seat);
+
+    // Tells an application where the pointer is when it comes over one of
+    // its windows (`item`, a surface item; `position` in the item's own
+    // coordinates). Qt reports that moment in screen pixels where the
+    // application expects its own units, so on a magnified desktop it would
+    // believe the pointer to be somewhere else until the mouse next moved,
+    // and a turn of the wheel would go to the wrong place.
+    Q_INVOKABLE void pointerEntered(QQuickItem *item, const QPointF &position);
 
     // Moves the computer's clock by this many milliseconds. The system's
     // time service does it, and may refuse; `clockFailed` then says why.

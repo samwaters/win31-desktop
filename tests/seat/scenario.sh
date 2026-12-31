@@ -51,3 +51,18 @@ shot 09-plain-key-after-switch
 input chord LEFTALT F
 shot 10-file-menu-after-switch
 input tap ESC ESC
+
+# The wheel scrolls a list: Control Panel, Settings, Fonts.
+at 176 202
+input dclick left
+sleep 0.5
+input chord LEFTALT S
+input tap F
+sleep 1
+shot 11-fonts-list
+at 450 230
+input wheel -3
+shot 12-wheel-scrolled-down
+input wheel 1
+shot 13-wheel-scrolled-up
+input tap ESC

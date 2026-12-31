@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Teacher
+Exec=xterm -T teacher
+Icon=ebook-reader
+Categories=Education;

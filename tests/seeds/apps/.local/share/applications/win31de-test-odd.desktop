@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Odd One
+Exec=xterm -T odd
+Icon=no-such-icon-anywhere
+Categories=

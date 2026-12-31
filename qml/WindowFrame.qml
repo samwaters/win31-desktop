@@ -57,6 +57,18 @@ Item {
     // Where the system menu drops from.
     readonly property int menuTop: showCaption ? capTop + Theme.captionButton + 1 : topInset
 
+    // The whole window counts as under the pointer, so that what lies behind
+    // it does not: without this an application would go on reacting to the
+    // mouse, and changing the pointer's shape, through a window in front of
+    // it. The wheel stops here for the same reason. It is the first child,
+    // so everything else in the window comes before it.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: true
+        onWheel: (wheel) => { wheel.accepted = true }
+    }
+
     signal activated()
     signal minimizeRequested()
     signal maximizeRequested()

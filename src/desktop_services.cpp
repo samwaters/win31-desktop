@@ -13,7 +13,10 @@
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QUrl>
+#include <QWaylandCompositor>
+#include <QWaylandQuickItem>
 #include <QWaylandSeat>
+#include <QWaylandView>
 
 #include "icon_provider.h"
 
@@ -307,6 +310,20 @@ void DesktopServices::releaseKeyboard(QObject *seat)
 {
     if (auto *waylandSeat = qobject_cast<QWaylandSeat *>(seat))
         waylandSeat->setKeyboardFocus(nullptr);
+}
+
+void DesktopServices::pointerEntered(QQuickItem *item, const QPointF &position)
+{
+    auto *surfaceItem = qobject_cast<QWaylandQuickItem *>(item);
+    if (!surfaceItem || !surfaceItem->view() || !surfaceItem->compositor())
+        return;
+    QWaylandSeat *seat = surfaceItem->compositor()->defaultSeat();
+    // Only for the window that really has the pointer: not one whose
+    // transparent edge it is over, and not while a menu holds it.
+    if (!seat || seat->mouseFocus() != surfaceItem->view())
+        return;
+    seat->sendMouseMoveEvent(surfaceItem->view(), surfaceItem->mapToSurface(position),
+                             surfaceItem->mapToScene(position));
 }
 
 void DesktopServices::endSession(const QString &action)

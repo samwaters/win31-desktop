@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Web Browser
+Exec=xterm -T web
+Icon=camera-web
+Categories=Network;WebBrowser;

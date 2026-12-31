@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointF>
 #include <QScopedPointer>
 #include <QTimer>
 #include <QVector>
@@ -59,6 +60,7 @@ private:
     void dispatchSeat();
     void readEvents();
     void processEvent(libinput_event *event);
+    void processScroll(libinput_event *event);
     bool switchKey(libinput_event *event);
     void countDevice(int type, int change);
     void configurePointer(libinput_device *device);
@@ -89,6 +91,7 @@ private:
     int m_ctrlDown = 0;
     int m_altDown = 0;
     quint32 m_swallowedKey = 0;
+    QPointF m_scrollRemainder;   // part of a wheel notch not yet passed on
     QVector<libinput_device *> m_pointers;
     double m_pointerSpeed = 0;
     bool m_leftHanded = false;

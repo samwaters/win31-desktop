@@ -115,6 +115,8 @@ FocusScope {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        onWheel: (wheel) => { wheel.accepted = true }
         cursorShape: menu.mode === "move" || menu.mode === "size" ? Qt.SizeAllCursor : Qt.ArrowCursor
         onPressed: (mouse) => {
             var window = menu.target

@@ -120,9 +120,12 @@ FocusScope {
         visible: bar.isOpen
         z: 100
 
+        // With a menu open, nothing else is under the pointer.
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            onWheel: (wheel) => { wheel.accepted = true }
             onPressed: (mouse) => {
                 var point = mapToItem(titles, mouse.x, mouse.y)
                 var hit = titles.childAt(point.x, point.y)

@@ -24,11 +24,13 @@ BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  cmake(Qt6Core)
+BuildRequires:  cmake(Qt6DBus)
 BuildRequires:  cmake(Qt6Gui)
 BuildRequires:  cmake(Qt6GuiPrivate)
 BuildRequires:  cmake(Qt6InputSupportPrivate)
 BuildRequires:  cmake(Qt6Qml)
 BuildRequires:  cmake(Qt6Quick)
+BuildRequires:  cmake(Qt6Svg)
 BuildRequires:  cmake(Qt6WaylandCompositor)
 BuildRequires:  cmake(Qt6WaylandScannerTools)
 BuildRequires:  cmake(Qt6Widgets)
@@ -40,6 +42,7 @@ BuildRequires:  pkgconfig(mtdev)
 BuildRequires:  pkgconfig(wayland-server)
 BuildRequires:  pkgconfig(xcb)
 BuildRequires:  pkgconfig(xcb-composite)
+BuildRequires:  pkgconfig(xcb-xtest)
 BuildRequires:  pkgconfig(xkbcommon)
 %if !0%{?suse_version}
 # Fedora's Qt is built with touch screen support through tslib, which
@@ -63,11 +66,12 @@ Recommends:     NetworkManager
 Recommends:     dbus-daemon
 %endif
 Recommends:     fontconfig
+Recommends:     udisks2
 
 %description
 A desktop environment that looks and behaves like Windows 3.1: Program
 Manager with its groups, the original window frames, menus and dialogs, Task
-List, Control Panel and a Network window. It is a Wayland compositor built on
+List, Control Panel, and Network and Drives windows. It is a Wayland compositor built on
 Qt 6, and runs X11 programs through Xwayland.
 
 After installing, choose "Win31DE" from the session list of the display

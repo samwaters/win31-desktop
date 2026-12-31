@@ -12,6 +12,7 @@
 #include <QtInputSupport/private/qlibinputkeyboard_p.h>
 #include <QtInputSupport/private/qlibinputpointer_p.h>
 #include <QtInputSupport/private/qlibinputtouch_p.h>
+#include <qpa/qwindowsysteminterface.h>
 
 #include <cerrno>
 #include <cstdlib>
@@ -363,12 +364,12 @@ void SeatInput::processEvent(libinput_event *event)
     case LIBINPUT_EVENT_POINTER_MOTION_ABSOLUTE:
         m_pointer->processAbsMotion(libinput_event_get_pointer_event(event));
         break;
-#if QT_CONFIG(libinput_hires_wheel_support)
+    // Qt's own handler only passes on a mouse wheel; two fingers on a
+    // touch pad, and scrolling with a button held, are dealt with here too.
     case LIBINPUT_EVENT_POINTER_SCROLL_WHEEL:
-#else
-    case LIBINPUT_EVENT_POINTER_AXIS:
-#endif
-        m_pointer->processAxis(libinput_event_get_pointer_event(event));
+    case LIBINPUT_EVENT_POINTER_SCROLL_FINGER:
+    case LIBINPUT_EVENT_POINTER_SCROLL_CONTINUOUS:
+        processScroll(event);
         break;
     case LIBINPUT_EVENT_KEYBOARD_KEY:
         if (!switchKey(event))
@@ -392,6 +393,33 @@ void SeatInput::processEvent(libinput_event *event)
     default:
         break;
     }
+}
+
+// Turns a scroll into the wheel event Qt expects: 120 for one notch of a
+// wheel, positive away from the user or to the left.
+void SeatInput::processScroll(libinput_event *event)
+{
+    libinput_event_pointer *scroll = libinput_event_get_pointer_event(event);
+    const bool wheel = libinput_event_get_type(event) == LIBINPUT_EVENT_POINTER_SCROLL_WHEEL;
+    const auto amount = [scroll, wheel](libinput_pointer_axis axis) {
+        if (!libinput_event_pointer_has_axis(scroll, axis))
+            return 0.0;
+        // A wheel reports 120 a notch. Fingers report a distance, of which
+        // 15 counts as one notch.
+        return wheel ? libinput_event_pointer_get_scroll_value_v120(scroll, axis)
+                     : libinput_event_pointer_get_scroll_value(scroll, axis) * 8.0;
+    };
+    m_scrollRemainder -= QPointF(amount(LIBINPUT_POINTER_AXIS_SCROLL_HORIZONTAL),
+                                 amount(LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
+    const QPoint whole(int(m_scrollRemainder.x()), int(m_scrollRemainder.y()));
+    if (whole.isNull())
+        return;
+    m_scrollRemainder -= whole;
+
+    const QPointF position = QGuiApplicationPrivate::lastCursorPosition;
+    QWindowSystemInterface::handleWheelEvent(nullptr, ulong(libinput_event_pointer_get_time_usec(scroll) / 1000),
+                                             position, position, QPoint(), whole,
+                                             QGuiApplicationPrivate::inputDeviceManager()->keyboardModifiers());
 }
 
 // Ctrl+Alt+F1..F12 moves to another virtual terminal. Once the seat looks

@@ -18,6 +18,7 @@
 #include <utility>
 #include <wayland-server-core.h>
 #include <xcb/composite.h>
+#include <xcb/xtest.h>
 
 namespace {
 
@@ -470,6 +471,11 @@ bool XWayland::connectWindowManager()
     // Gives every top-level window its own Wayland surface.
     xcb_composite_redirect_subwindows(m_connection, m_root, XCB_COMPOSITE_REDIRECT_MANUAL);
 
+    const xcb_query_extension_reply_t *test = xcb_get_extension_data(m_connection, &xcb_test_id);
+    m_wheelButtons = test && test->present;
+    if (!m_wheelButtons)
+        qWarning("Xwayland has no XTEST extension; the mouse wheel may not work in X11 programs.");
+
     const xcb_cursor_t cursor = createArrowCursor(m_connection, m_root);
     xcb_change_window_attributes(m_connection, m_root, XCB_CW_CURSOR, &cursor);
 
@@ -538,6 +544,24 @@ void XWayland::stop()
         emit displayChanged(m_display);
     }
     setStarting(false);
+}
+
+void XWayland::scroll(int horizontal, int vertical)
+{
+    if (!m_connection || !m_wheelButtons)
+        return;
+    m_wheelRemainder += QPoint(horizontal, vertical);
+    const auto turn = [this](int &amount, quint8 forwards, quint8 backwards) {
+        while (qAbs(amount) >= 120) {
+            const quint8 button = amount > 0 ? forwards : backwards;
+            amount -= amount > 0 ? 120 : -120;
+            xcb_test_fake_input(m_connection, XCB_BUTTON_PRESS, button, XCB_CURRENT_TIME, XCB_NONE, 0, 0, 0);
+            xcb_test_fake_input(m_connection, XCB_BUTTON_RELEASE, button, XCB_CURRENT_TIME, XCB_NONE, 0, 0, 0);
+        }
+    };
+    turn(m_wheelRemainder.ry(), 4, 5);
+    turn(m_wheelRemainder.rx(), 6, 7);
+    flush();
 }
 
 void XWayland::flush()

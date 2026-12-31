@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Picture Viewer
+Exec=xterm -T viewer
+Icon=video-display.svg
+Categories=Graphics;Viewer;Office;
