@@ -3,7 +3,7 @@ build-*/
 out/
 *.user
 .DS_Store
-
+.idea
 # left behind by the package builds
 dist/
 obj-*/
