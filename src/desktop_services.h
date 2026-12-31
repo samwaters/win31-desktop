@@ -67,8 +67,13 @@ public:
     // to do this from QML.
     Q_INVOKABLE void releaseKeyboard(QObject *seat);
 
+    // Moves the computer's clock by this many milliseconds. The system's
+    // time service does it, and may refuse; `clockFailed` then says why.
+    Q_INVOKABLE void adjustClock(qint64 milliseconds);
+
 signals:
     void launchFailed(const QString &message);
+    void clockFailed(const QString &reason);
 
 private:
     const QList<DesktopEntry> &entries();

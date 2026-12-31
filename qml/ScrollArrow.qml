@@ -28,11 +28,14 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
-        onPressed: {
+        // The second press of a quick pair arrives as a double click.
+        function begin() {
             arrow.stepped()
             repeat.interval = 300
             repeat.start()
         }
+        onPressed: begin()
+        onDoubleClicked: begin()
         onReleased: repeat.stop()
         onCanceled: repeat.stop()
     }

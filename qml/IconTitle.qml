@@ -22,11 +22,11 @@ Item {
         id: glyphs
         x: 2 - Math.round((width - contentWidth) / 2)
         y: 1
-        width: Math.min(Math.ceil(implicitWidth), title.maximumWidth)
+        width: Config.iconTitleWrap ? Math.min(Math.ceil(implicitWidth), title.maximumWidth) : Math.ceil(implicitWidth)
         text: title.text
         font: Theme.sansFont
         color: title.selected ? Theme.captionText : title.color
-        wrapMode: Text.Wrap
+        wrapMode: Config.iconTitleWrap ? Text.Wrap : Text.NoWrap
         horizontalAlignment: Text.AlignHCenter
         renderType: Text.NativeRendering
         textFormat: Text.PlainText

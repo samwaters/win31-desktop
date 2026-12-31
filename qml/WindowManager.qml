@@ -13,6 +13,7 @@ QtObject {
     property Item activeWindow: null
     property int nextOrder: 10
     property int modalCount: 0
+    property Item saver: null        // the screen saver
     property int placementCount: 0
     property int clientHover: 0      // client surfaces under the pointer
     property int uiScale: 1          // magnification of the whole desktop

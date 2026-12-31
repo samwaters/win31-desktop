@@ -8,6 +8,7 @@ FocusScope {
     property alias text: input.text
     property alias readOnly: input.readOnly
     property alias maximumLength: input.maximumLength
+    property bool password: false    // show asterisks instead of the text
     property string mnemonic: ""     // Alt+letter that moves the focus here
     signal accepted()
 
@@ -43,6 +44,8 @@ FocusScope {
             selectedTextColor: Theme.highlightText
             renderType: TextInput.NativeRendering
             selectByMouse: true
+            echoMode: field.password ? TextInput.Password : TextInput.Normal
+            passwordCharacter: "*"
             onAccepted: field.accepted()
 
             // Alt+letter is a mnemonic for the enclosing dialog, not text.

@@ -7,6 +7,8 @@ import Win31DE
 DesktopWindow {
     id: progman
 
+    signal controlPanelRequested()
+
     // Options menu.
     property bool autoArrange: false
     property bool minimizeOnUse: false
@@ -583,8 +585,16 @@ DesktopWindow {
         else if (selectedItem())
             openItem(selectedIid)
     }
+    // Ends the session: "logout", "shutdown" or "restart".
+    function endSession(action) {
+        if (saveSettings)
+            save(true)
+        desktopServices.endSession(action)
+    }
     function internalCommand(name) {
-        if (name === "setup") {
+        if (name === "control") {
+            controlPanelRequested()
+        } else if (name === "setup") {
             var added = importApplications()
             saveContents()
             messageBox.ask("Set Up Applications",
@@ -661,6 +671,8 @@ DesktopWindow {
         if (demo !== "")
             addItem(accessories, { name: "Demo Client", command: demo, icon: "builtin:demo" })
         importApplications()
+        // After the imported programs, which keep the places they had.
+        addItem(main, { name: "Control Panel", command: "win31de:control", icon: "builtin:control" })
         activateGroup(main)
     }
 
@@ -707,7 +719,7 @@ DesktopWindow {
                          x: program.px, y: program.py })
         }
         desktopServices.saveState({
-            version: 1, nextId: nextId,
+            version: 2, nextId: nextId,
             options: { autoArrange: autoArrange, minimizeOnUse: minimizeOnUse, saveSettings: saveSettings },
             window: savedLayout.window, childMaximized: savedLayout.childMaximized,
             activeGid: savedLayout.activeGid, groups: groups, items: items
@@ -770,8 +782,19 @@ DesktopWindow {
         }
         loaded = true
         savedLayout = snapshotLayout()
-        if (firstRun)
-            save(true)
+        // Groups saved before there was a Control Panel are given one, once.
+        var older = !firstRun && !(state.version >= 2)
+        if (older) {
+            for (var m = 0; m < groupsModel.count; ++m) {
+                if (groupsModel.get(m).name.toLowerCase() === "main") {
+                    addItem(groupsModel.get(m).gid, { name: "Control Panel", command: "win31de:control",
+                                                      icon: "builtin:control" })
+                    break
+                }
+            }
+        }
+        if (firstRun || older)
+            save(firstRun)
     }
 
     // ---- Commands ------------------------------------------------------------
@@ -1114,11 +1137,7 @@ DesktopWindow {
     }
     ExitDialog {
         id: exitDialog
-        onConfirmed: (action) => {
-            if (progman.saveSettings)
-                progman.save(true)
-            desktopServices.endSession(action)
-        }
+        onConfirmed: (action) => progman.endSession(action)
     }
     AboutDialog { id: aboutDialog }
     MessageDialog { id: messageBox }

@@ -10,5 +10,5 @@ xdotool mousemove 752 487 mousedown 1; sleep 0.1; xdotool mousemove 780 510; sle
 xdotool mousemove 500 300 click --repeat 2 --delay 80 1; sleep 0.8; shot 04-maximized
 xdotool mousemove 500 10 click --repeat 2 --delay 80 1; sleep 0.8; shot 05-restored
 xdotool key alt+space; sleep 0.3; xdotool key n; sleep 0.5; shot 06-minimized
-xdotool mousemove 37 715 click --repeat 2 --delay 80 1; sleep 0.6; xdotool type 'echo back'; xdotool key Return; sleep 0.4; shot 07-icon-restored
+xdotool mousemove 112 715 click --repeat 2 --delay 80 1; sleep 0.6; xdotool type 'echo back'; xdotool key Return; sleep 0.4; shot 07-icon-restored
 xdotool key alt+F4; sleep 0.8; shot 08-closed

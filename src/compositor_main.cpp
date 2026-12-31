@@ -14,7 +14,12 @@
 #include "display_scale.h"
 #include "global_keys.h"
 #include "icon_provider.h"
+#include "font_catalog.h"
+#include "input_settings.h"
+#include "network.h"
 #include "pointer_shape.h"
+#include "seat_input.h"
+#include "settings.h"
 #include "xwayland.h"
 
 namespace {
@@ -48,14 +53,14 @@ QVariantMap chooseFonts()
 
 // Applications draw their own pointer while it is over them. Handing them a
 // cursor theme made from the desktop's pictures keeps it looking the same.
-void offerPointerTheme()
+void offerPointerTheme(PointerShape &pointerShape)
 {
     QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (runtime.isEmpty())
         runtime = QDir::tempPath();
     const QString icons = runtime + QStringLiteral("/win31de/icons");
     const QString theme = QStringLiteral("Win31DE");
-    if (!PointerShape::writeTheme(icons, theme))
+    if (!pointerShape.writeTheme(icons, theme))
         return;
 
     QString path = qEnvironmentVariable("XCURSOR_PATH");
@@ -72,6 +77,9 @@ void offerPointerTheme()
 
 int main(int argc, char *argv[])
 {
+    // Must come first: it decides whether Qt opens the input devices itself.
+    QScopedPointer<SeatInput> seatInput(SeatInput::open(argc, argv));
+
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Win31DE"));
     QGuiApplication::setOrganizationName(QStringLiteral("Win31DE"));
@@ -122,7 +130,6 @@ int main(int argc, char *argv[])
     };
 
     IconProvider::chooseTheme();
-    offerPointerTheme();
     // The pointer is part of the scene (see Main.qml), so the window system's
     // own is switched off.
     QGuiApplication::setOverrideCursor(QCursor(Qt::BlankCursor));
@@ -130,24 +137,39 @@ int main(int argc, char *argv[])
     DesktopServices desktopServices;
     GlobalKeys globalKeys;
     DisplayScale displayScale(parser.value(scaleOption).toInt(), parser.isSet(fullScreenOption));
+    Settings settings;
     PointerShape pointerShape;
+    pointerShape.load(settings);
+    offerPointerTheme(pointerShape);
     Decorations decorations;
+    Network network;
     XWayland xwayland;
+    InputSettings inputSettings(seatInput.data());
+    FontCatalog fontCatalog(&settings);
     QObject::connect(&xwayland, &XWayland::displayChanged, &desktopServices,
                      [&desktopServices](const QString &display) { desktopServices.setX11Display(display); });
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("icon"), new IconProvider);
+    engine.addImageProvider(QStringLiteral("pattern"), new PatternProvider);
+    engine.addImageProvider(QStringLiteral("pointer"), new PointerImageProvider);
+    engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
+    engine.rootContext()->setContextProperty(QStringLiteral("inputSettings"), &inputSettings);
+    engine.rootContext()->setContextProperty(QStringLiteral("fonts"), &fontCatalog);
     engine.rootContext()->setContextProperty(QStringLiteral("desktopServices"), &desktopServices);
     engine.rootContext()->setContextProperty(QStringLiteral("globalKeys"), &globalKeys);
     engine.rootContext()->setContextProperty(QStringLiteral("xwayland"), &xwayland);
     engine.rootContext()->setContextProperty(QStringLiteral("displayScale"), &displayScale);
     engine.rootContext()->setContextProperty(QStringLiteral("pointerShape"), &pointerShape);
     engine.rootContext()->setContextProperty(QStringLiteral("decorations"), &decorations);
+    engine.rootContext()->setContextProperty(QStringLiteral("network"), &network);
+    engine.rootContext()->setContextProperty(QStringLiteral("seatInput"), seatInput.data());
     engine.rootContext()->setContextProperty(QStringLiteral("fontInfo"), chooseFonts());
     engine.rootContext()->setContextProperty(QStringLiteral("startupOptions"), startupOptions);
     engine.loadFromModule("Win31DE", "Main");
     if (engine.rootObjects().isEmpty())
         return EXIT_FAILURE;
+    if (seatInput)
+        seatInput->start();
 
     return app.exec();
 }

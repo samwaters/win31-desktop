@@ -22,14 +22,19 @@ FocusScope {
     property Item previousFocus: null
     // Message boxes take a mnemonic without Alt being held.
     property bool plainMnemonics: false
+    // A modeless box leaves the dialog under it usable.
+    property bool modeless: false
+    // Where the box opens, when it is not to be centred.
+    property point place: Qt.point(-1, -1)
+    readonly property alias frameItem: frame
     signal opened()
     signal closed()
     signal accepted()
     signal rejected()
 
     function open() {
-        frame.x = Math.max(0, Math.round((width - frame.width) / 2))
-        frame.y = Math.max(0, Math.round((height - frame.height) / 3))
+        frame.x = place.x >= 0 ? place.x : Math.max(0, Math.round((width - frame.width) / 2))
+        frame.y = place.y >= 0 ? place.y : Math.max(0, Math.round((height - frame.height) / 3))
         previousFocus = dialog.Window.activeFocusItem
         WindowManager.modalCount += 1
         z = 200 + WindowManager.modalCount
@@ -102,6 +107,7 @@ FocusScope {
 
     MouseArea {
         anchors.fill: parent
+        enabled: !dialog.modeless
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
         onWheel: (wheel) => { wheel.accepted = true }

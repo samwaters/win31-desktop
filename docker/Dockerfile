@@ -31,4 +31,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gtk-3-examples gtk-4-examples zenity dbus-x11 \
     && rm -rf /var/lib/apt/lists/*
 
+# Input through the login seat: libseat with libinput, the extra libraries
+# Qt's own libinput classes link against, and for testing a seat daemon,
+# udev and a way to make virtual keyboards and mice.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libseat-dev libinput-dev libudev-dev libmtdev-dev libts-dev libdrm-dev \
+        seatd udev python3-evdev libinput-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# NetworkManager, for checking the Network window against the real nmcli.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        network-manager iproute2 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

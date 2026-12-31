@@ -3,7 +3,9 @@
 # against it. The scenario is a shell fragment; it can call
 #   shot NAME        save a screenshot as NAME.png
 #   client CMD...    start a program connected to the compositor
-# and drive the pointer and keyboard with xdotool.
+# and drive the pointer and keyboard with xdotool. A scenario that starts
+# something in the background must wait for it by its process id: a bare
+# `wait` also waits for the desktop, which never ends.
 #
 # Usage: headless-session.sh BUILD_DIR OUTPUT_DIR SCENARIO [compositor options]
 set -eu
@@ -17,6 +19,12 @@ export XDG_RUNTIME_DIR=/tmp/win31de-runtime
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 export DISPLAY=:99
+
+# HOME_SEED names a directory whose contents are copied into the home
+# directory before the desktop starts.
+if [ -n "${HOME_SEED:-}" ]; then
+    cp -a "$HOME_SEED"/. "$HOME"/
+fi
 
 # XVFB_OPTIONS can add, for example, "-dpi 192" to imitate a dense screen.
 Xvfb :99 -screen 0 "${SCREEN:-1024x768}x24" -nolisten tcp ${XVFB_OPTIONS:-} >/dev/null 2>&1 &

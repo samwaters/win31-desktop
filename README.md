@@ -57,6 +57,18 @@ Wine (see `assets/fonts/README.md`).
   files, with their icons from the icon theme. Programs that ask for a
   terminal are started in one. Exit Windows ends the session and, where
   systemd allows it, can shut down or restart the computer.
+- **Network.** A "Network" icon sits at the bottom of the desktop from the
+  start. Opened, it shows what the machine is connected to (connection,
+  device, address and gateway) and the saved connections, each of which can
+  be connected or disconnected. With a wireless card it also lists the
+  networks in range with their strength and protection, joins one (asking
+  for its password when it needs one), joins a hidden network by name, looks
+  again on Rescan, and turns the card off and on. Closing it puts it back to
+  an icon. It works through NetworkManager; see "Network" below.
+- **Control Panel.** An item in the Main group opens Control Panel, a window
+  of its own with the Color, Fonts, Mouse, Desktop, Keyboard, Date/Time and
+  Cursors items, each a dialog laid out and worded as the original was. See
+  "Control Panel" below for what each one changes on a Linux system.
 - **Controls.** Push buttons, check boxes, radio buttons, edit fields, list
   boxes, combo boxes, scroll bars, menus and dialog boxes drawn as in Windows
   3.1, laid out in dialog units like the originals.
@@ -67,13 +79,17 @@ Program Manager's groups, items and layout are kept in
 ## Building
 
 Requirements: CMake 3.21+, a C and C++17 compiler, Qt 6.5 or newer (Core, Gui, Qml,
-Quick, Widgets, Wayland Compositor), `wayland-server`, `xcb` and
-`xcb-composite`. On Debian or Ubuntu:
+Quick, Widgets, Wayland Compositor, and the private headers of Qt Base),
+`wayland-server`, `xcb`, `xcb-composite`, and for the login session's
+keyboard and mouse `libseat`, `libinput`, `libudev` and `libdrm`. On Debian
+or Ubuntu:
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config \
     qt6-base-dev qt6-declarative-dev qt6-wayland-dev libwayland-dev \
     libxkbcommon-dev libxcb1-dev libxcb-composite0-dev \
+    qt6-base-private-dev libseat-dev libinput-dev libudev-dev libdrm-dev \
+    libmtdev-dev libts-dev \
     qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtwayland-compositor \
     qt6-wayland xwayland
 ```
@@ -124,6 +140,111 @@ display manager's session list. `win31de-session` also works from a text
 console. With no display server to run inside, it draws straight to the screen
 through Qt's `eglfs` KMS backend.
 
+#### Keyboard and mouse
+
+In the login session the keyboard, mouse and touch screen are opened through
+the login seat (`libseat`), not by the desktop itself. The seat hands the
+devices to whichever session is in front and takes them back when the user
+switches away, so the user does **not** need to be in the `input` group, and
+should not be: membership lets any program of theirs read every keystroke on
+the machine, in any session.
+
+- On a systemd machine the seat is logind, and nothing has to be set up: the
+  session a display manager or a console login starts is enough.
+- Without systemd, run [seatd](https://sr.ht/~kennylevinsen/seatd/) and give
+  the user access to it (usually the `seat` group).
+- Ctrl+Alt+F1 … F12 switch to another virtual terminal. The seat looks after
+  the terminal once the desktop has joined it, so the desktop passes these
+  keys on itself.
+- If no seat can be joined, the desktop says so in its log and falls back to
+  opening the devices directly, which only works with the `input` group.
+- `WIN31DE_SEAT_INPUT=0` turns all of this off; `WIN31DE_SEAT_DEBUG=1` adds
+  the seat library's own messages to the log.
+
+The translation of device events into key presses and pointer movement is
+Qt's own, taken from a private part of Qt, so the desktop has to be rebuilt
+after Qt itself is updated.
+
+### Network
+
+The Network window drives NetworkManager through its command-line client,
+`nmcli`, so both must be installed and NetworkManager must be running (on
+Debian or Ubuntu, the `network-manager` package). Without them the window
+says so and offers nothing else.
+
+- Passwords are handed to `nmcli` on its standard input, never on its command
+  line, where other users of the machine could read them. NetworkManager
+  stores them with the connection, as it does for any other front end.
+- Joining a network for the first time saves a connection named after it. If
+  the attempt fails, that connection is removed again.
+- Networks that want a user name as well as a password (802.1X, "Enterprise"
+  in the list) cannot be set up here. A connection made for one with another
+  tool appears under Connections and can be used from there, as can VPN and
+  mobile connections.
+- Changing connections needs NetworkManager's permission, which an ordinary
+  local login session has by default. There is no window for typing an
+  administrator password, so where the system insists on one, the request
+  fails with NetworkManager's message.
+- `WIN31DE_NMCLI` names a different `nmcli` program.
+
+### Control Panel
+
+Control Panel's settings are kept in `~/.config/win31de/win31de.ini`, in
+sections named as the original named them in `WIN.INI` and `CONTROL.INI`
+(`[Colors]`, `[Desktop]`, `[Windows]`, `[Patterns]`, `[TrueType]` and so on).
+Help is shown in each dialog but is not available.
+
+- **Color.** The colour schemes of the original (Windows Default and the
+  others, by their original names and values), the sample window that can be
+  clicked to pick a screen element, the palette of 48 basic and 16 custom
+  colours, Save Scheme and Remove Scheme, and the Custom Color Selector with
+  its hue, saturation and luminosity arithmetic. The colours apply to the
+  desktop's own windows, menus and dialogs. Applications keep the colours of
+  their own toolkit.
+- **Fonts.** The fonts are those fontconfig knows, which is what
+  applications use.
+  - Add copies a font into `~/.local/share/fonts`. With "Copy Fonts to
+    Windows Directory" cleared it puts a link there instead, and the font
+    stays where it is.
+  - Remove deletes a font that is in that directory, if asked to delete the
+    file. Any other font, including every font that belongs to the system,
+    is hidden instead by a rule in
+    `~/.config/fontconfig/conf.d/60-win31de.conf`, and adding it again takes
+    the rule away. Nothing outside the home directory is changed.
+  - The TrueType options are rules in the same file. "Enable TrueType Fonts"
+    cleared hides every font in TrueType format, which on most systems is
+    nearly all of them; "Show Only TrueType Fonts in Applications" hides
+    every other format. The desktop's own lettering is not affected by
+    either. "Restart Now" logs out.
+  - Bitmap fonts are listed with their sizes, but many systems (Debian among
+    them) switch bitmap fonts off altogether, and then adding one fails.
+- **Mouse.** Double Click Speed (with the TEST pad) and Mouse Trails work
+  everywhere. Mouse Tracking Speed and Swap Left/Right Buttons need the
+  desktop to own the mouse, so they are greyed unless it runs as the login
+  session with input through the seat.
+- **Desktop.** Pattern (the original thirteen names, redrawn, with Edit
+  Pattern), Wallpaper (pictures in `~/.local/share/win31de/wallpapers`, or
+  any picture by its path; centred or tiled), Fast "Alt+Tab" Switching,
+  Screen Saver (Blank Screen, Marquee, Mystify and Starfield Simulation,
+  with Delay, Test and Setup; no passwords), Icon Spacing and Wrap Title,
+  Sizing Grid Granularity and Border Width, and Cursor Blink Rate. The grid
+  and border width apply to the desktop's own frames and windows.
+- **Keyboard.** Delay Before First Repeat and Repeat Rate. The desktop
+  repeats keys itself for its own windows and tells Wayland applications the
+  rate to use.
+- **Date/Time.** The fields follow the system's date and time format. OK
+  sets the clock through `timedatectl`, which asks the system's permission
+  (polkit). There is no window for typing an administrator password, so
+  where one is wanted the change is refused and the dialog says so. On a
+  machine that keeps time from the network the clock is put back by it.
+  `WIN31DE_TIMEDATECTL` names a different program.
+- **Cursors.** Windows 3.1 had no such item; this one follows the one that
+  Windows NT 3.1 added. Each pointer shape the desktop draws can be replaced
+  by the picture in a Windows cursor file (`.cur`) or a file of an X cursor
+  theme (for example under `/usr/share/icons/Adwaita/cursors`). Moving
+  cursors show their first frame. Applications started afterwards get the
+  same pictures through the cursor theme the desktop writes for them.
+
 ### Display size
 
 As a login session the desktop picks its magnification from the screen: about
@@ -157,6 +278,43 @@ X11 clients and title bars (`chrome.sh`, which uses GTK test programs and
 wants `SCREEN=1600x1000`). The screenshots are checked by eye; there are no automated
 assertions.
 
+Control Panel has its own: `control.sh` (the window), `control2.sh` (using
+the Mouse, Keyboard and Date/Time items), `color.sh`, `desktop.sh`,
+`fonts.sh` and `cursors.sh`. `control2.sh` wants a stand-in for
+`timedatectl` so that the container's clock is left alone, and
+`fonts-off.sh` starts the desktop in a home directory copied from
+`HOME_SEED`, to show it with TrueType fonts already turned off:
+
+```sh
+WIN31DE_TIMEDATECTL=/src/tests/fake-timedatectl sh scripts/docker-headless.sh tests/scenarios/control2.sh
+```
+
+The Network window has two. The first plays against a stand-in for `nmcli`
+(`tests/fake-nmcli/nmcli`, password `secret123`) that pretends to be a
+machine with a wired connection and a wireless card; `FAKE_NM_MODE=nowifi`
+and `FAKE_NM_MODE=stopped` with `network-plain.sh` show the window without a
+card and without NetworkManager:
+
+```sh
+WIN31DE_NMCLI=/src/tests/fake-nmcli/nmcli sh scripts/docker-headless.sh tests/scenarios/network.sh
+```
+
+The second runs a real NetworkManager in a privileged container and connects
+and disconnects a saved wired connection over a pair of linked interfaces:
+
+```sh
+sh scripts/docker-network.sh
+```
+
+The login session's input path has its own check, which needs a privileged
+container to make virtual input devices. It runs the desktop as a user who
+may not open those devices, with `seatd` as the seat, then clicks, types and
+switches to a second session and back:
+
+```sh
+sh scripts/docker-seat.sh
+```
+
 Any scenario can also be played on a magnified desktop. `POINTER_SCALE`
 multiplies the scenario's pointer positions to match, and `OUT_DIR` keeps the
 results apart:
@@ -171,6 +329,19 @@ SCREEN=2048x1536 POINTER_SCALE=2 OUT_DIR=out/twice sh scripts/docker-headless.sh
   software rendering. The login session has been started on real hardware,
   but the pointer the desktop draws, the automatic display size and the shut
   down / restart actions have not been confirmed there.
+- **Input through the seat is checked with seatd only.** The container has no
+  logind and no graphics card, so joining a logind session, and giving up and
+  taking back the screen when switching virtual terminals, have never been
+  run. Coming back from another terminal is the part most likely to need
+  work: Qt opens the graphics card itself, so the desktop restores the screen
+  on its own afterwards.
+- **Wireless is checked against a stand-in only.** The container has no
+  wireless card, so listing networks, joining with a password and hidden
+  networks have been played against a script that imitates `nmcli`'s output,
+  not against a real card. Reading the status and connecting and
+  disconnecting a saved wired connection have been run against a real
+  NetworkManager. WPA3-only and WEP networks are set up from their
+  description in `nmcli`'s list and are the least certain.
 - **Old Wayland seat version.** Qt's compositor module offers `wl_seat`
   version 4 and `wl_data_device_manager` version 1. Clients that insist on
   newer versions (the `foot` terminal is one) refuse to start.
@@ -188,6 +359,16 @@ SCREEN=2048x1536 POINTER_SCALE=2 OUT_DIR=out/twice sh scripts/docker-headless.sh
 - **Pointer over applications.** Programs that take their cursor theme from
   desktop settings instead of `XCURSOR_THEME` (GTK programs reading GNOME's
   settings, for example) keep their own pointer while it is over them.
+- **Control Panel is checked in the container only.** Every item has been
+  played through there, but Mouse Tracking Speed and Swap Left/Right Buttons
+  (which need the login session), setting a real clock through `timedatectl`,
+  and Fonts on a machine with a full set of fonts have not been run. The
+  screen savers have not been timed on real hardware.
+- **Control Panel has seven items.** International, Ports, Printers, Drivers,
+  Sound, Network and 386 Enhanced are not there. The Flying Windows screen
+  saver and screen saver passwords are left out, and Help is disabled.
+- **Colours and fonts reach only so far.** A colour scheme colours the
+  desktop's own windows and dialogs, not the insides of applications. The
+  font used for the desktop's own menus and dialogs cannot be changed.
 - **Program Manager.** The Help menu's contents and the Shortcut Key field
-  are present but disabled. There is no wallpaper, colour-scheme Control
-  Panel, screen saver or File Manager.
+  are present but disabled. There is no File Manager.

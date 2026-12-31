@@ -6,7 +6,9 @@ Item {
 
     required property var modelData
     readonly property Item window: modelData
-    readonly property bool darkDesktop: Theme.desktop.hslLightness < 0.5
+    // White lettering on a dark desktop, and on any pattern.
+    readonly property bool darkDesktop: Config.hasPattern
+                                        || (Theme.desktop.r + Theme.desktop.g + Theme.desktop.b) * 255 <= 381
 
     visible: window.minimized
     x: Math.round(window.iconPosition.x + Theme.iconSize / 2 - width / 2)
@@ -20,13 +22,34 @@ Item {
         source: icon.window.iconSource
         kind: icon.window.iconKind
     }
+    // An unselected title stands on the desktop's own pattern.
+    Item {
+        visible: Config.hasPattern && !caption.selected
+        x: caption.x
+        y: caption.y
+        width: caption.width
+        height: caption.height
+        clip: true
+
+        Image {
+            x: -((icon.x + caption.x) % 8 + 8) % 8
+            y: -((icon.y + caption.y) % 8 + 8) % 8
+            width: parent.width + 8
+            height: parent.height + 8
+            fillMode: Image.Tile
+            horizontalAlignment: Image.AlignLeft
+            verticalAlignment: Image.AlignTop
+            smooth: false
+            source: Config.hasPattern ? Config.patternSource : ""
+        }
+    }
     IconTitle {
         id: caption
         x: Math.round((icon.width - width) / 2)
         y: Theme.iconSize + 2
         text: icon.window.title
         selected: WindowManager.activeWindow === icon.window
-        background: Theme.desktop
+        background: Config.hasPattern ? "transparent" : Theme.desktop
         color: icon.darkDesktop ? "#ffffff" : "#000000"
     }
 

@@ -1,44 +1,82 @@
 pragma Singleton
 import QtQuick
+import Win31DE
 
 // Colours, metrics and fonts for the Windows 3.1 look. Values are the VGA
 // defaults: 1-pixel lines, a 3-pixel sizing border, 18-pixel caption buttons.
 QtObject {
     id: theme
 
-    // Default colour scheme.
-    readonly property color scrollbar: "#c0c0c0"
-    readonly property color desktop: "#c0c0c0"
-    readonly property color activeCaption: "#000080"
-    readonly property color inactiveCaption: "#ffffff"
-    readonly property color menu: "#ffffff"
-    readonly property color window: "#ffffff"
-    readonly property color windowFrame: "#000000"
-    readonly property color menuText: "#000000"
-    readonly property color windowText: "#000000"
-    readonly property color captionText: "#ffffff"
-    readonly property color inactiveCaptionText: "#000000"
-    readonly property color activeBorder: "#c0c0c0"
-    readonly property color inactiveBorder: "#c0c0c0"
-    readonly property color appWorkspace: "#ffffff"
-    readonly property color highlight: "#000080"
-    readonly property color highlightText: "#ffffff"
-    readonly property color buttonFace: "#c0c0c0"
-    readonly property color buttonShadow: "#808080"
-    readonly property color buttonHighlight: "#ffffff"
-    readonly property color buttonText: "#000000"
-    readonly property color grayText: "#c0c0c0"
+    // The colour scheme, in the order of the original system colours. Each
+    // entry is the property here, its name in the settings file, and the
+    // Windows Default value. Control Panel's Color item changes them.
+    readonly property var colorNames: [
+        ["scrollbar", "Scrollbar", "#c0c0c0"],
+        ["desktop", "Background", "#c0c0c0"],
+        ["activeCaption", "ActiveTitle", "#000080"],
+        ["inactiveCaption", "InactiveTitle", "#ffffff"],
+        ["menu", "Menu", "#ffffff"],
+        ["window", "Window", "#ffffff"],
+        ["windowFrame", "WindowFrame", "#000000"],
+        ["menuText", "MenuText", "#000000"],
+        ["windowText", "WindowText", "#000000"],
+        ["captionText", "TitleText", "#ffffff"],
+        ["activeBorder", "ActiveBorder", "#c0c0c0"],
+        ["inactiveBorder", "InactiveBorder", "#c0c0c0"],
+        ["appWorkspace", "AppWorkspace", "#ffffff"],
+        ["highlight", "Hilight", "#000080"],
+        ["highlightText", "HilightText", "#ffffff"],
+        ["buttonFace", "ButtonFace", "#c0c0c0"],
+        ["buttonShadow", "ButtonShadow", "#808080"],
+        ["grayText", "GrayText", "#c0c0c0"],
+        ["buttonText", "ButtonText", "#000000"],
+        ["inactiveCaptionText", "InactiveTitleText", "#000000"],
+        ["buttonHighlight", "ButtonHilight", "#ffffff"]
+    ]
+    property color scrollbar: settings.color("Scrollbar", "#c0c0c0")
+    property color desktop: settings.color("Background", "#c0c0c0")
+    property color activeCaption: settings.color("ActiveTitle", "#000080")
+    property color inactiveCaption: settings.color("InactiveTitle", "#ffffff")
+    property color menu: settings.color("Menu", "#ffffff")
+    property color window: settings.color("Window", "#ffffff")
+    property color windowFrame: settings.color("WindowFrame", "#000000")
+    property color menuText: settings.color("MenuText", "#000000")
+    property color windowText: settings.color("WindowText", "#000000")
+    property color captionText: settings.color("TitleText", "#ffffff")
+    property color activeBorder: settings.color("ActiveBorder", "#c0c0c0")
+    property color inactiveBorder: settings.color("InactiveBorder", "#c0c0c0")
+    property color appWorkspace: settings.color("AppWorkspace", "#ffffff")
+    property color highlight: settings.color("Hilight", "#000080")
+    property color highlightText: settings.color("HilightText", "#ffffff")
+    property color buttonFace: settings.color("ButtonFace", "#c0c0c0")
+    property color buttonShadow: settings.color("ButtonShadow", "#808080")
+    property color grayText: settings.color("GrayText", "#c0c0c0")
+    property color buttonText: settings.color("ButtonText", "#000000")
+    property color inactiveCaptionText: settings.color("InactiveTitleText", "#000000")
+    property color buttonHighlight: settings.color("ButtonHilight", "#ffffff")
+
+    // Colours as an array in the order of colorNames, and back again.
+    function colors() {
+        return colorNames.map(function (entry) { return String(theme[entry[0]]) })
+    }
+    function setColors(list, save) {
+        for (var i = 0; i < colorNames.length && i < list.length; ++i) {
+            theme[colorNames[i][0]] = list[i]
+            if (save)
+                settings.storeColor(colorNames[i][1], theme[colorNames[i][0]])
+        }
+    }
 
     // Metrics.
     readonly property int border: 1
-    readonly property int sizeBorder: 4        // outer line plus three border pixels
+    readonly property int sizeBorder: 1 + Config.borderWidth   // outer line plus the border pixels
     readonly property int dialogFrame: 4       // band between a dialog's outer line and its caption
     readonly property int captionButton: 18
     readonly property int captionHeight: 20    // frame line + 18 + closing line
     readonly property int menuHeight: 18
     readonly property int scrollBarSize: 17
     readonly property int iconSize: 32
-    readonly property int iconSpacingX: 75
+    readonly property int iconSpacingX: Config.iconSpacing
     readonly property int iconSpacingY: 72
 
     // Fonts. `fontInfo` is provided by the compositor and names either the

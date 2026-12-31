@@ -7,9 +7,9 @@ xdotool key Escape; sleep 0.3
 xdotool key alt+space; sleep 0.3; xdotool key m; sleep 0.2
 xdotool key Right Right Right Right Right Down Down Down; xdotool key Return; sleep 0.4; shot 02-moved-by-keyboard
 xdotool key alt+space; sleep 0.3; xdotool key n; sleep 0.5
-xdotool mousemove 37 715 click 1; sleep 0.5; shot 03-icon-menu
+xdotool mousemove 112 715 click 1; sleep 0.5; shot 03-icon-menu
 xdotool key Escape; sleep 0.3
-xdotool mousemove 37 715 click --repeat 2 --delay 80 1; sleep 0.5; shot 04-icon-restored
+xdotool mousemove 112 715 click --repeat 2 --delay 80 1; sleep 0.5; shot 04-icon-restored
 xdotool mousemove 900 600 click --repeat 2 --delay 80 1; sleep 0.5; shot 05-desktop-double-click
 xdotool key Escape; sleep 0.3
 client "$WIN31DE_BUILD/win31de-demo-client"; sleep 2

@@ -27,6 +27,9 @@ Item {
     // dragging towards (resizeDragged) and the owner applies it.
     property bool customResize: false
     property Item moveTarget: frame
+    // Top-level windows keep to the sizing grid set in Control Panel.
+    property bool snapToGrid: false
+    function gridded(value) { return snapToGrid ? Config.snap(value) : value }
     property int minimumWidth: 2 * (leftInset + Theme.captionButton + 1) + 40
     property int minimumHeight: topInset + bottomInset
     property color clientColor: Theme.window
@@ -183,8 +186,8 @@ Item {
                 if (!pressed || !frame.movable || frame.maximized)
                     return
                 var point = mapToItem(frame.moveTarget.parent, mouse.x, mouse.y)
-                frame.moveTarget.x = Math.round(startPosition.x + point.x - origin.x)
-                frame.moveTarget.y = Math.round(startPosition.y + point.y - origin.y)
+                frame.moveTarget.x = frame.gridded(Math.round(startPosition.x + point.x - origin.x))
+                frame.moveTarget.y = frame.gridded(Math.round(startPosition.y + point.y - origin.y))
             }
             onReleased: frame.moveFinished()
             onDoubleClicked: {
@@ -284,6 +287,13 @@ Item {
                 if (edges & 4) {
                     newHeight = Math.max(frame.minimumHeight, startGeometry.height - dy)
                     top = startGeometry.y + startGeometry.height - newHeight
+                }
+                if (frame.snapToGrid && Config.gridGranularity > 0) {
+                    var right = frame.gridded(left + newWidth), bottom = frame.gridded(top + newHeight)
+                    left = frame.gridded(left)
+                    top = frame.gridded(top)
+                    newWidth = Math.max(frame.minimumWidth, right - left)
+                    newHeight = Math.max(frame.minimumHeight, bottom - top)
                 }
                 if (frame.customResize) {
                     frame.resizeDragged(edges, Qt.rect(left, top, newWidth, newHeight))

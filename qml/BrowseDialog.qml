@@ -6,14 +6,15 @@ import QtQuick
 DialogWindow {
     id: dialog
 
-    property string mode: "programs"        // "programs" or "icons"
+    property string mode: "programs"        // "programs", "icons" or "cursors"
     property string directory: ""
     property string parentDirectory: ""
     property var files: []
     property var applications: []
     property var callback: null
     readonly property var types: mode === "icons" ? ["Icon Files", "All Files (*)"]
-                                                  : ["Programs", "Installed Applications", "All Files (*)"]
+                               : mode === "cursors" ? ["Cursor Files", "All Files (*)"]
+                               : ["Programs", "Installed Applications", "All Files (*)"]
     readonly property bool listingApplications: mode === "programs" && typeBox.currentIndex === 1
 
     function show(kind, onChosen) {
@@ -24,17 +25,22 @@ DialogWindow {
         volumeBox.model = desktopServices.volumes()
         volumeBox.currentIndex = -1
         fileName.text = ""
-        list(directory !== "" ? directory : (kind === "icons" ? "/usr/share/pixmaps" : "/usr/bin"))
+        list(directory !== "" ? directory : kind === "icons" ? "/usr/share/pixmaps"
+                                          : kind === "cursors" ? "/usr/share/icons" : "/usr/bin")
         open()
     }
     function list(path) {
-        var allFiles = mode === "icons" || typeBox.currentIndex === 2
+        var allFiles = mode !== "programs" || typeBox.currentIndex === 2
         var listing = desktopServices.listDirectory(path, !allFiles)
         directory = listing.path
         parentDirectory = listing.parent
         var names = listing.files
         if (mode === "icons" && typeBox.currentIndex === 0)
             names = names.filter(function (name) { return /\.(png|svg|xpm|ico|bmp|jpe?g)$/i.test(name) })
+        // Windows cursors end in .cur; those of an X cursor theme have no
+        // ending at all.
+        if (mode === "cursors" && typeBox.currentIndex === 0)
+            names = names.filter(function (name) { return /\.(cur|ico)$/i.test(name) || name.indexOf(".") < 0 })
         files = names
         directories.model = (listing.parent !== "" ? ["[..]"] : []).concat(listing.directories)
         directories.currentIndex = -1

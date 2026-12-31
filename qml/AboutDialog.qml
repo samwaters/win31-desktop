@@ -1,10 +1,12 @@
 import QtQuick
 
-// Help > About Program Manager.
+// Help > About, for Program Manager and Control Panel.
 DialogWindow {
     id: dialog
 
     property var info: ({})
+    property string program: "Program Manager"
+    property string iconKind: "progman"
 
     function show() {
         info = desktopServices.systemInfo()
@@ -14,7 +16,7 @@ DialogWindow {
         return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
     }
 
-    title: "About Program Manager"
+    title: "About " + program
     clientWidth: Theme.dluX(220)
     clientHeight: Theme.dluY(96)
     focusChain: [okButton]
@@ -22,8 +24,8 @@ DialogWindow {
     onAccepted: close()
     onRejected: close()
 
-    AppIcon { x: Theme.dluX(8); y: Theme.dluY(8); kind: "progman" }
-    Label { x: Theme.dluX(38); y: Theme.dluY(8); width: implicitWidth; height: implicitHeight; text: "Win31DE Program Manager"; mnemonics: false }
+    AppIcon { x: Theme.dluX(8); y: Theme.dluY(8); kind: dialog.iconKind }
+    Label { x: Theme.dluX(38); y: Theme.dluY(8); width: implicitWidth; height: implicitHeight; text: "Win31DE " + dialog.program; mnemonics: false }
     Label { x: Theme.dluX(38); y: Theme.dluY(18); width: implicitWidth; height: implicitHeight; text: "Version " + (dialog.info.version || ""); mnemonics: false }
     Label { x: Theme.dluX(38); y: Theme.dluY(28); width: implicitWidth; height: implicitHeight; text: "A Windows 3.1 style desktop for Linux"; mnemonics: false }
     Rectangle { x: Theme.dluX(38); y: Theme.dluY(46); width: Theme.dluX(174); height: 1; color: Theme.windowFrame }

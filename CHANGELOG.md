@@ -1,10 +1,128 @@
 # Changelog
 
+## 1.03 — 2026-12-30
+
+Control Panel, with its Color, Fonts, Mouse, Desktop, Keyboard, Date/Time and
+Cursors items. The layouts, wording and behaviour are taken from the Windows
+3.1 Control Panel; the pictures are redrawn. Every item has been checked in
+the Linux container with the desktop at normal and double size, with a
+stand-in for `timedatectl` behind Date/Time. None of it has yet been confirmed
+on hardware; mouse speed and button swapping only take effect in a login
+session, so they have not been exercised at all.
+
+### Added
+
+- **Control Panel.** A window of its own, opened from a new item in the Main
+  group (existing set-ups get the item added once). The items are shown as
+  icons, with the Settings menu and the status line describing the one
+  selected, and are opened by double click, Enter or their underlined letter.
+- **Color.** The original colour schemes, the clickable sample, the palette
+  of basic and custom colours, Save Scheme and Remove Scheme, and the Custom
+  Color Selector. A scheme colours the whole desktop when OK is chosen.
+- **Fonts.** The installed fonts with a sample and size on disk; Add Fonts,
+  with or without copying; Remove Font, with "Yes to All" and "Delete Font
+  File From Disk"; and the TrueType options. It works on fontconfig's fonts,
+  within the user's own files: a font that belongs to the system is hidden
+  by a rule in the user's fontconfig settings instead of being deleted.
+- **Mouse.** Double Click Speed with its TEST pad, the picture of the two
+  buttons, Mouse Trails and, in the login session, Mouse Tracking Speed and
+  Swap Left/Right Buttons.
+- **Desktop.** Pattern and Edit Pattern, Wallpaper (centred or tiled), Fast
+  "Alt+Tab" Switching, four screen savers with Delay, Test and Setup, Icon
+  Spacing and Wrap Title, Sizing Grid Granularity, Border Width and Cursor
+  Blink Rate.
+- **Keyboard.** Delay Before First Repeat and Repeat Rate, with a Test
+  field. Held keys now repeat at the chosen rate in the desktop's own
+  windows and in Wayland applications.
+- **Date/Time.** The date and time in the system's own order, changed by
+  typing or with the arrows, and set through `timedatectl` on OK. If the
+  system refuses, the dialog says why.
+- **Cursors.** After the item Windows NT 3.1 added, as Windows 3.1 had none.
+  A pointer shape can be replaced by a Windows cursor file or a file from an
+  X cursor theme; applications started afterwards get the same pictures.
+- **Controls.** Spin arrows, the short scroll bars the original used as
+  sliders, editable combo boxes, list boxes with extended selection, and
+  dialogs that stay open beside the one that owns them.
+- **Tests.** Scenarios for Control Panel and each item, a stand-in for
+  `timedatectl`, and `HOME_SEED` to start a scenario's desktop in a prepared
+  home directory.
+
+### Changed
+
+- **Settings file.** `~/.config/win31de/win31de.ini` now also holds Control
+  Panel's settings, in sections named as in `WIN.INI` and `CONTROL.INI`.
+- **Windows snap to the sizing grid** when moved or sized, once a
+  granularity is set in Desktop. The default is none, as before.
+- **A letter typed in a list of directories** finds `[name]` as well as
+  `name`, as in the original.
+- **Version number** is 1.03.
+
+### Fixed
+
+- **Arrow buttons clicked twice in quick succession** counted only the first
+  click. This affected scroll bar arrows as well as the new controls.
+
+## 1.02 — 2026-12-30
+
+Input without the `input` group, and a network manager. Both have been checked
+in the Linux container: input through the seat with virtual devices and
+`seatd`, and the Network window against a real NetworkManager (wired) and a
+stand-in for `nmcli` (wireless), with the desktop at normal and double size.
+Neither has yet been confirmed on hardware.
+
+### Security
+
+- **The `input` group is no longer needed.** In the login session the
+  keyboard, mouse and touch screen are now opened through the login seat
+  (`libseat`: logind where there is systemd, seatd elsewhere) instead of by
+  the desktop itself. Membership of `input` lets every program the user runs
+  read all keystrokes on the machine, so users added to it for Win31DE should
+  be taken out again (`sudo gpasswd -d USER input`, then log in again).
+  - The devices are handed over only while the session is in front, and are
+    taken away when the user switches to another one.
+  - If no seat can be joined the desktop logs a warning and opens the devices
+    directly as before, which still needs the group.
+
+### Added
+
+- **Network.** A small network manager in the manner of the one Xfce uses,
+  working through NetworkManager.
+  - It starts minimized, as an icon named Network at the bottom of the
+    desktop, and goes back to an icon when closed.
+  - Status: what the machine is connected to, with the device, address and
+    gateway, and whether the Internet can be reached.
+  - Connections: the saved connections, with Connect and Disconnect.
+  - With a wireless card: the networks in range with strength and
+    protection; Connect, which asks for the password when one is needed;
+    Hidden, for a network that does not announce its name; Rescan; and a box
+    to turn the card off and on.
+  - Passwords go to `nmcli` on standard input, not on its command line.
+  - List boxes can now show columns (tab stops) and edit fields can hide
+    what is typed, both as in the original controls.
+- **Ctrl+Alt+F1 … F12** switch to another virtual terminal. Keys held for the
+  switch are let go first, and open menus are closed, so nothing is stuck
+  when the session comes back.
+- **Tests.**
+  - `tests/scenarios/network.sh` plays the Network window against a stand-in
+    for `nmcli`, and `scripts/docker-network.sh` against a real
+    NetworkManager with a wired test link.
+  - `scripts/docker-seat.sh` checks input through the seat: virtual keyboard,
+    mouse and tablet, a user who may not open them, clicking, typing, and
+    switching to a second session and back.
+
+### Changed
+
+- **Building** now also needs `libseat`, `libinput`, `libudev`, `libdrm` and
+  the private headers of Qt Base (see the README for the Debian package
+  names). Because of the private headers, rebuild Win31DE after updating Qt.
+- **Version number** is 1.02, shown in About Program Manager and by
+  `--version`.
+
 ## 1.01 — 2026-12-30
 
 Fixes and additions after the first run on real hardware. Everything here has
-been checked in the Linux container at normal and double size; none of it has
-yet been confirmed on hardware.
+been checked in the Linux container, with the desktop at normal and double
+size. None of it has yet been confirmed on hardware.
 
 ### Added
 
@@ -63,6 +181,8 @@ yet been confirmed on hardware.
   placed as before and can still reach past the frame.
 - **Building** now needs a C compiler as well, for the generated protocol
   code. The protocol description is bundled in `protocols/`.
+- **Version number** is 1.01, shown in About Program Manager and by
+  `--version`.
 
 ### Fixed
 

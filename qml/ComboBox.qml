@@ -2,6 +2,9 @@ import QtQuick
 import Win31DE
 
 // Drop-down list box: shows the current entry, and opens a list below it.
+// With `editable` it is a drop-down combo box instead: an edit field, with
+// the button standing a little apart from it, whose text need not be an
+// entry of the list.
 FocusScope {
     id: combo
 
@@ -9,8 +12,13 @@ FocusScope {
     property int currentIndex: -1
     property int visibleRows: 6
     property string mnemonic: ""
-    readonly property string currentText: currentIndex >= 0 && currentIndex < model.length
+    property bool editable: false
+    property alias editText: edit.text
+    readonly property int gap: editable ? 8 : 0
+    readonly property string currentText: editable ? edit.text
+                                        : currentIndex >= 0 && currentIndex < model.length
                                           ? String(model[currentIndex]) : ""
+    signal edited()
     readonly property bool isOpen: layer.visible
     signal activated(int index)
 
@@ -18,12 +26,13 @@ FocusScope {
         if (model.length === 0)
             return
         var origin = combo.mapToItem(layer, 0, combo.height - 1)
-        list.x = Math.round(origin.x)
+        list.x = Math.round(origin.x) + combo.gap
         list.y = Math.round(origin.y)
         list.model = model
-        list.currentIndex = currentIndex
+        list.currentIndex = editable ? model.indexOf(edit.text) : currentIndex
         layer.visible = true
-        forceActiveFocus()
+        if (!editable)
+            forceActiveFocus()
     }
     function close() { layer.visible = false }
     function choose(index) {
@@ -31,25 +40,40 @@ FocusScope {
         if (index < 0 || index >= model.length)
             return
         currentIndex = index
+        if (editable) {
+            edit.text = String(model[index])
+            edit.selectAll()
+        }
         activated(index)
     }
     function step(direction) {
         if (isOpen)
             list.select(list.currentIndex + direction)
         else if (model.length > 0)
-            choose(Math.max(0, Math.min(model.length - 1, currentIndex + direction)))
+            choose(Math.max(0, Math.min(model.length - 1, (editable ? model.indexOf(edit.text) : currentIndex) + direction)))
     }
 
     implicitWidth: 120
     implicitHeight: Theme.dluY(12)
 
     Rectangle {
+        visible: !combo.editable
         anchors.fill: parent
         color: Theme.window
         border.color: Theme.windowFrame
         border.width: 1
     }
+    EditField {
+        id: edit
+        visible: combo.editable
+        enabled: combo.editable
+        focus: combo.editable
+        width: parent.width - button.width - combo.gap
+        height: parent.height
+        onTextChanged: combo.edited()
+    }
     Rectangle {
+        visible: !combo.editable
         x: 2; y: 2
         width: parent.width - button.width - 3
         height: parent.height - 4
@@ -98,7 +122,9 @@ FocusScope {
 
     MouseArea {
         id: area
-        anchors.fill: parent
+        x: combo.editable ? button.x : 0
+        width: parent.width - x
+        height: parent.height
         onPressed: {
             combo.forceActiveFocus()
             if (combo.isOpen)
@@ -122,9 +148,9 @@ FocusScope {
         }
         ListBox {
             id: list
-            width: combo.width
+            width: combo.width - combo.gap
             height: Math.min(combo.visibleRows, Math.max(1, combo.model.length)) * rowHeight + 2
-            onClicked: (index) => combo.choose(index)
+            onRowClicked: (index) => combo.choose(index)
         }
     }
 

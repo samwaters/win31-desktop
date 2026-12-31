@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stands in for timedatectl in the tests: notes how it was called. With
+# FAKE_TIMEDATECTL_MODE=refuse it fails as timedatectl does without leave.
+echo "$*" >>/tmp/timedatectl.log
+if [ "${FAKE_TIMEDATECTL_MODE:-}" = refuse ]; then
+    echo "Failed to set time: Interactive authentication required." >&2
+    exit 1
+fi

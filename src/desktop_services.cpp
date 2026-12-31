@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QDateTime>
 #include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -321,4 +322,33 @@ void DesktopServices::endSession(const QString &action)
         }
     }
     QCoreApplication::quit();
+}
+
+void DesktopServices::adjustClock(qint64 milliseconds)
+{
+    QString program = qEnvironmentVariable("WIN31DE_TIMEDATECTL");
+    if (program.isEmpty())
+        program = QStringLiteral("timedatectl");
+
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::errorOccurred, this, [this, process, program](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        emit clockFailed(QStringLiteral("The '%1' program is not installed.").arg(program));
+        process->deleteLater();
+    });
+    connect(process, &QProcess::finished, this, [this, process](int code, QProcess::ExitStatus status) {
+        if (status != QProcess::NormalExit || code != 0) {
+            QString reason = QString::fromLocal8Bit(process->readAllStandardError()).trimmed();
+            if (reason.isEmpty())
+                reason = QStringLiteral("The system's time service refused the change.");
+            emit clockFailed(reason);
+        }
+        process->deleteLater();
+    });
+    // The time is worked out as late as possible, so that it is still right
+    // when the service acts on it.
+    const QDateTime target = QDateTime::currentDateTime().addMSecs(milliseconds);
+    process->start(program, {QStringLiteral("--no-ask-password"), QStringLiteral("set-time"),
+                             target.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))});
 }

@@ -11,6 +11,23 @@ WaylandCompositor {
 
     socketName: desktopServices.socketName
 
+    // The pointer as the desktop draws it: one of its own pictures, or the
+    // cursor file chosen in its place in Control Panel.
+    component PointerPicture: Item {
+        PixelGlyph {
+            width: implicitWidth
+            height: implicitHeight
+            visible: pointerShape.source === ""
+            rows: pointerShape.rows
+            colors: ({ "#": "#000000", "W": "#ffffff" })
+        }
+        Image {
+            visible: pointerShape.source !== ""
+            source: pointerShape.source
+            smooth: false
+        }
+    }
+
     ListModel { id: clientSurfaces }
     ListModel { id: xWindows }
     ListModel { id: xPopups }
@@ -108,16 +125,40 @@ WaylandCompositor {
             Binding { target: WindowManager; property: "overlay"; value: overlay }
             Binding { target: WindowManager; property: "seat"; value: compositor.defaultSeat }
             Binding { target: WindowManager; property: "uiScale"; value: screen.uiScale }
+            // Applications repeat held keys themselves, at the rate set in
+            // Control Panel.
+            Binding {
+                target: scene.seatKeyboard
+                when: scene.seatKeyboard !== null
+                property: "repeatRate"
+                value: Math.max(1, Math.round(Config.repeatRate))
+            }
+            Binding {
+                target: scene.seatKeyboard
+                when: scene.seatKeyboard !== null
+                property: "repeatDelay"
+                value: Config.repeatDelay
+            }
             Binding { target: WindowManager; property: "pointerX"; value: pointer.mouseX }
             Binding { target: WindowManager; property: "pointerY"; value: pointer.mouseY }
             Binding { target: globalKeys; property: "enabled"; value: WindowManager.modalCount === 0 && !systemMenu.visible }
             Binding { target: globalKeys; property: "switching"; value: switchBox.switching }
+
+            // Only present in the login session (see SeatInput).
+            Connections {
+                target: seatInput
+                function onLeavingSession() { WindowManager.dismissPopups() }
+            }
 
             Connections {
                 target: globalKeys
                 function onSwitchRequested(backwards) {
                     WindowManager.dismissPopups()
                     switchBox.advance(backwards ? -1 : 1)
+                    // Without fast switching there is no box to choose
+                    // from: each press goes straight to the next window.
+                    if (!Config.coolSwitch)
+                        switchBox.commit()
                 }
                 function onSwitchCommitted() { switchBox.commit() }
                 function onSwitchCancelled() { switchBox.cancel() }
@@ -171,6 +212,18 @@ WaylandCompositor {
             scale: screen.uiScale
             transformOrigin: Item.TopLeft
             onWidthChanged: Qt.callLater(scene.resized)
+            property Item controlPanel: null
+            readonly property QtObject seatKeyboard: (compositor.defaultSeat && compositor.defaultSeat.keyboard) || null
+            function openControlPanel() {
+                if (controlPanel === null) {
+                    controlPanel = controlPanelComponent.createObject(desktop)
+                    WindowManager.keepOnDesktop(controlPanel)
+                } else if (controlPanel.minimized) {
+                    WindowManager.restore(controlPanel)
+                    return
+                }
+                WindowManager.activate(controlPanel)
+            }
             onHeightChanged: Qt.callLater(scene.resized)
             function resized() {
                 WindowManager.fitToDesktop()
@@ -187,6 +240,33 @@ WaylandCompositor {
                     id: desktop
                     anchors.fill: parent
 
+                    // The desktop: its colour, then the pattern, then the
+                    // wallpaper, either in the middle or repeated from the
+                    // top left corner.
+                    Image {
+                        anchors.fill: parent
+                        visible: Config.hasPattern
+                        fillMode: Image.Tile
+                        horizontalAlignment: Image.AlignLeft
+                        verticalAlignment: Image.AlignTop
+                        smooth: false
+                        source: Config.hasPattern ? Config.patternSource : ""
+                    }
+                    Image {
+                        id: wallpaper
+                        readonly property string file: Config.wallpaper === "(None)" ? "" : settings.wallpaperUrl(Config.wallpaper)
+                        visible: file !== "" && status === Image.Ready
+                        x: Config.tileWallpaper ? 0 : Math.floor((parent.width - width) / 2)
+                        y: Config.tileWallpaper ? 0 : Math.floor((parent.height - height) / 2)
+                        width: Config.tileWallpaper ? parent.width : implicitWidth
+                        height: Config.tileWallpaper ? parent.height : implicitHeight
+                        fillMode: Config.tileWallpaper ? Image.Tile : Image.Pad
+                        horizontalAlignment: Image.AlignLeft
+                        verticalAlignment: Image.AlignTop
+                        smooth: false
+                        cache: false
+                        source: file
+                    }
                     MouseArea {
                         anchors.fill: parent
                         onDoubleClicked: WindowManager.taskListRequested()
@@ -197,7 +277,22 @@ WaylandCompositor {
                         DesktopIcon {}
                     }
 
-                    ProgramManager { id: programManager }
+                    // Before Program Manager, which is then the one in front.
+                    NetworkWindow {}
+                    ProgramManager {
+                        id: programManager
+                        onControlPanelRequested: scene.openControlPanel()
+                    }
+                    Component {
+                        id: controlPanelComponent
+                        ControlPanel {
+                            onRestartRequested: programManager.endSession("logout")
+                            onExited: {
+                                scene.controlPanel = null
+                                destroy()
+                            }
+                        }
+                    }
 
                     Repeater {
                         model: clientSurfaces
@@ -232,6 +327,8 @@ WaylandCompositor {
                     SwitchBox { id: switchBox }
                     TaskList { id: taskList }
                     MessageDialog { id: errorBox }
+                    ScreenSaver { id: screenSaver }
+                    Binding { target: WindowManager; property: "saver"; value: screenSaver }
 
                     Loader {
                         active: startupOptions.gallery
@@ -254,19 +351,60 @@ WaylandCompositor {
                         id: clientCursor
                         inputEventsEnabled: false
                         seat: compositor.defaultSeat
-                        visible: surface !== null && WindowManager.clientHover > 0
+                        visible: surface !== null && WindowManager.clientHover > 0 && !screenSaver.running
                     }
                 }
                 // Everywhere else the desktop draws the pointer itself, so it
                 // does not depend on the graphics driver providing one.
-                PixelGlyph {
-                    x: pointer.mouseX - pointerShape.hotX
-                    y: pointer.mouseY - pointerShape.hotY
-                    width: implicitWidth
-                    height: implicitHeight
-                    visible: !clientCursor.visible && (startupOptions.fullScreen || pointer.containsMouse)
-                    rows: pointerShape.rows
-                    colors: ({ "#": "#000000", "W": "#ffffff" })
+                Item {
+                    id: pointerPicture
+
+                    readonly property bool shown: !clientCursor.visible && !screenSaver.running
+                                                  && (startupOptions.fullScreen || pointer.containsMouse)
+                    // Mouse Trails: the places the pointer has just been,
+                    // oldest first, each dropped a moment after it is noted.
+                    property var trail: []
+
+                    function note() {
+                        if (!Config.mouseTrails || !shown) {
+                            if (trail.length > 0)
+                                trail = []
+                            return
+                        }
+                        var last = trail.length > 0 ? trail[trail.length - 1] : null
+                        if (last && Math.abs(last.x - pointer.mouseX) + Math.abs(last.y - pointer.mouseY) < 8)
+                            return
+                        var next = trail.concat([{ x: pointer.mouseX, y: pointer.mouseY }])
+                        if (next.length > 7)
+                            next.shift()
+                        trail = next
+                    }
+
+                    Connections {
+                        target: pointer
+                        function onMouseXChanged() { pointerPicture.note() }
+                        function onMouseYChanged() { pointerPicture.note() }
+                    }
+                    Timer {
+                        interval: 40
+                        repeat: true
+                        running: pointerPicture.trail.length > 0
+                        onTriggered: pointerPicture.trail = pointerPicture.trail.slice(1)
+                    }
+                    Repeater {
+                        model: pointerPicture.trail
+                        PointerPicture {
+                            required property var modelData
+                            x: modelData.x - pointerShape.hotX
+                            y: modelData.y - pointerShape.hotY
+                            visible: pointerPicture.shown
+                        }
+                    }
+                    PointerPicture {
+                        x: pointer.mouseX - pointerShape.hotX
+                        y: pointer.mouseY - pointerShape.hotY
+                        visible: pointerPicture.shown
+                    }
                 }
             }
             }

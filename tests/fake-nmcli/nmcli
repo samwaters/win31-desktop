@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Stand-in for nmcli, for the Network window's scenario.
+
+Prints what the real nmcli prints, in the same terse format, for a made-up
+machine with a wired connection and a wireless card, and remembers between
+calls (under FAKE_NM_STATE, default /tmp/fake-nm) which network is joined and
+which connections were saved. FAKE_NM_MODE=nowifi leaves the wireless card
+out; FAKE_NM_MODE=stopped answers as when NetworkManager is not running.
+The password of every protected network is "secret123".
+"""
+import json
+import os
+import sys
+import time
+
+STATE = os.environ.get("FAKE_NM_STATE", "/tmp/fake-nm")
+MODE = os.environ.get("FAKE_NM_MODE", "")
+PATH = os.path.join(STATE, "state.json")
+PASSWORD = "secret123"
+WIRED = "0f0f0f0f-0000-4000-8000-000000000001"
+VPN = "0f0f0f0f-0000-4000-8000-000000000002"
+AIR = [  # ssid, signal, security
+    ("Home WiFi", 82, "WPA2"),
+    ("Home WiFi", 64, "WPA2"),
+    ("Office: 5G", 67, "WPA2 802.1X"),
+    ("CoffeeShop", 55, ""),
+    ("NewNet", 48, "WPA3"),
+    ("Neighbour", 31, "WPA1 WPA2"),
+    ("Legacy", 20, "WEP"),
+    ("", 40, "WPA2"),
+]
+HIDDEN = {"Basement"}
+
+
+def load():
+    try:
+        with open(PATH) as handle:
+            return json.load(handle)
+    except OSError:
+        return {"wifi": True, "active": "", "profiles": []}
+
+
+def save(state):
+    os.makedirs(STATE, exist_ok=True)
+    with open(PATH, "w") as handle:
+        json.dump(state, handle)
+
+
+def terse(*fields):
+    print(":".join(str(f).replace("\\", "\\\\").replace(":", "\\:") for f in fields))
+
+
+def fail(code, message):
+    print("Error: " + message, file=sys.stderr)
+    sys.exit(code)
+
+
+args = sys.argv[1:]
+while args and args[0].startswith("-"):
+    args = args[2:] if args[0] in ("-f", "-w", "-g") else args[1:]
+if MODE == "stopped":
+    fail(8, "NetworkManager is not running.")
+state = load()
+wifi = MODE != "nowifi"
+active = next((p for p in state["profiles"] if p["uuid"] == state["active"]), None)
+
+if args[:2] == ["general", "status"]:
+    terse("connected", "full", "enabled" if wifi else "missing", "enabled" if state["wifi"] else "disabled")
+elif args[:2] == ["device", "status"]:
+    terse("eth0", "ethernet", "connected", "Wired connection 1")
+    if wifi:
+        if not state["wifi"]:
+            terse("wlan0", "wifi", "unavailable", "")
+        elif active:
+            terse("wlan0", "wifi", "connected", active["name"])
+        else:
+            terse("wlan0", "wifi", "disconnected", "")
+    terse("docker0", "bridge", "connected (externally)", "docker0")
+    terse("lo", "loopback", "unmanaged", "")
+elif args[:2] == ["device", "show"]:
+    print("GENERAL.DEVICE:eth0\nIP4.ADDRESS[1]:192.168.1.20/24\nIP4.GATEWAY:192.168.1.1\nIP4.DNS[1]:192.168.1.1\n")
+    if wifi:
+        print("GENERAL.DEVICE:wlan0")
+        if active and state["wifi"]:
+            print("IP4.ADDRESS[1]:192.168.1.57/24\nIP4.GATEWAY:192.168.1.1\nIP4.DNS[1]:192.168.1.1")
+        else:
+            print("IP4.GATEWAY:")
+        print()
+    print("GENERAL.DEVICE:lo\nIP4.ADDRESS[1]:127.0.0.1/8\nIP4.GATEWAY:\n")
+elif args[:3] == ["device", "wifi", "list"]:
+    if "yes" in args:
+        time.sleep(1)
+    if wifi and state["wifi"]:
+        used = False
+        for ssid, signal, security in AIR:
+            mine = bool(active) and active["ssid"] == ssid and not used
+            used = used or mine
+            terse("*" if mine else " ", ssid, signal, security)
+elif args[:2] == ["connection", "show"] and len(args) == 2:
+    terse("Wired connection 1", WIRED, "802-3-ethernet", "eth0", "activated")
+    for profile in state["profiles"]:
+        mine = profile["uuid"] == state["active"] and state["wifi"]
+        terse(profile["name"], profile["uuid"], "802-11-wireless", "wlan0" if mine else "", "activated" if mine else "")
+    terse("Office VPN", VPN, "vpn", "", "")
+    terse("docker0", "0f0f0f0f-0000-4000-8000-000000000003", "bridge", "docker0", "activated")
+    terse("lo", "0f0f0f0f-0000-4000-8000-000000000004", "loopback", "lo", "activated")
+elif args[:2] == ["connection", "show"]:
+    for uuid in args[3::2]:
+        profile = next((p for p in state["profiles"] if p["uuid"] == uuid), None)
+        if profile:
+            terse("connection.uuid", uuid)
+            terse("802-11-wireless.ssid", profile["ssid"])
+            terse("802-11-wireless-security.key-mgmt", profile["key"])
+            print()
+elif args[:2] == ["connection", "add"]:
+    options = dict(zip(args[2::2], args[3::2]))
+    state["profiles"].append({"uuid": options["connection.uuid"], "name": options["con-name"],
+                              "ssid": options["ssid"], "key": options.get("wifi-sec.key-mgmt", ""),
+                              "hidden": options.get("wifi.hidden") == "yes", "secret": ""})
+    save(state)
+    print("Connection '%s' (%s) successfully added." % (options["con-name"], options["connection.uuid"]))
+elif args[:3] == ["connection", "up", "uuid"]:
+    time.sleep(1)
+    uuid = args[3]
+    if uuid == VPN:
+        fail(4, "Connection activation failed: The VPN service 'org.freedesktop.NetworkManager.openvpn' was not installed.")
+    profile = next((p for p in state["profiles"] if p["uuid"] == uuid), None)
+    if uuid != WIRED:
+        if not profile:
+            fail(10, "unknown connection '%s'." % uuid)
+        in_range = {ssid for ssid, _, _ in AIR if ssid}
+        if profile["ssid"] not in in_range and not (profile["hidden"] and profile["ssid"] in HIDDEN):
+            fail(4, "Connection activation failed: (53) The Wi-Fi network could not be found.")
+        if profile["key"] in ("wpa-psk", "sae", "none"):
+            secret = profile["secret"]
+            if "passwd-file" in args:
+                line = sys.stdin.readline().rstrip("\n")
+                secret = line.split(":", 1)[1] if ":" in line else ""
+            if secret != PASSWORD:
+                fail(4, "Connection activation failed: (7) Secrets were required, but not provided.")
+            profile["secret"] = secret
+        state["active"] = uuid
+        save(state)
+    print("Connection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/7)")
+elif args[:3] == ["connection", "down", "uuid"]:
+    if args[3] == state["active"]:
+        state["active"] = ""
+        save(state)
+    elif args[3] == WIRED:
+        fail(1, "Connection deactivation failed: not authorized to control networking.")
+    print("Connection successfully deactivated")
+elif args[:2] == ["device", "disconnect"]:
+    if args[2] != "wlan0":
+        fail(1, "not all devices disconnected.")
+    state["active"] = ""
+    save(state)
+    print("Device 'wlan0' successfully disconnected.")
+elif args[:3] == ["connection", "delete", "uuid"]:
+    state["profiles"] = [p for p in state["profiles"] if p["uuid"] != args[3]]
+    save(state)
+elif args[:2] == ["radio", "wifi"]:
+    state["wifi"] = args[2] == "on"
+    save(state)
+else:
+    fail(2, "fake nmcli does not know: " + " ".join(args))

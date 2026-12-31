@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Win31DE VERSION 0.2.0 LANGUAGES C CXX)
+project(Win31DE VERSION 1.03 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,8 +9,12 @@ set(CMAKE_AUTOMOC ON)
 include(GNUInstallDirs)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick Widgets WaylandCompositor)
+# Qt's own translation of libinput events into key, mouse and touch events
+# (from qt6-base-private-dev). Private Qt API: rebuild after a Qt update.
+find_package(Qt6 6.5 REQUIRED COMPONENTS InputSupportPrivate)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WIN31DE_X11 REQUIRED IMPORTED_TARGET xcb xcb-composite wayland-server)
+pkg_check_modules(WIN31DE_SEAT REQUIRED IMPORTED_TARGET libseat libinput libudev libdrm)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -28,8 +32,18 @@ qt_add_executable(win31de-compositor
     src/global_keys.h
     src/icon_provider.cpp
     src/icon_provider.h
+    src/font_catalog.cpp
+    src/font_catalog.h
+    src/input_settings.cpp
+    src/input_settings.h
+    src/network.cpp
+    src/network.h
     src/pointer_shape.cpp
     src/pointer_shape.h
+    src/seat_input.cpp
+    src/seat_input.h
+    src/settings.cpp
+    src/settings.h
     src/xwayland.cpp
     src/xwayland.h
 )
@@ -41,14 +55,24 @@ set(WIN31DE_QML_TYPES
     BrowseDialog
     CaptionButton
     CheckBox
+    ColorDialog
+    ColorGrid
+    ColorSample
+    ColorSelector
     ClientWindow
     ComboBox
+    Config
+    ControlPanel
     ControlsGallery
+    CursorsDialog
+    DateTimeDialog
+    DesktopDialog
     DesktopIcon
     DesktopWindow
     DialogWindow
     EditField
     ExitDialog
+    FontsDialog
     Glyphs
     GroupBox
     GroupDialog
@@ -57,22 +81,32 @@ set(WIN31DE_QML_TYPES
     IconDialog
     IconTitle
     ItemDialog
+    KeyboardDialog
     Label
     ListBox
     Main
     MenuBar
+    HiddenNetworkDialog
     MessageDialog
+    MouseDialog
+    NetworkPasswordDialog
+    NetworkWindow
     MoveCopyDialog
     NewObjectDialog
     PopupMenu
     ProgramIcon
     ProgramItem
+    PatternDialog
     ProgramManager
     PushButton
     RadioButton
     RunDialog
     ScrollArrow
+    SaverSetupDialog
+    ScreenSaver
     ScrollBar
+    SliderBar
+    SpinArrow
     SwitchBox
     SystemMenu
     TaskList
@@ -82,7 +116,7 @@ set(WIN31DE_QML_TYPES
     XClientWindow
     XPopup
 )
-set(WIN31DE_QML_SINGLETONS Glyphs Theme WindowManager)
+set(WIN31DE_QML_SINGLETONS Config Glyphs Theme WindowManager)
 
 # The QML files live in qml/ but form one flat module.
 set(WIN31DE_QML_FILES)
@@ -126,7 +160,10 @@ target_link_libraries(win31de-compositor PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::WaylandCompositor
+    Qt6::GuiPrivate
+    Qt6::InputSupportPrivate
     PkgConfig::WIN31DE_X11
+    PkgConfig::WIN31DE_SEAT
 )
 
 qt_add_executable(win31de-demo-client

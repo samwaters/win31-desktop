@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ChangeListManager">
+    <list default="true" id="6b9a0b49-a2af-44c0-a618-51f65e9b7637" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/Win31DE.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Win31DE.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/CHANGELOG.md" beforeDir="false" afterPath="$PROJECT_DIR$/CHANGELOG.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/CMakeLists.txt" beforeDir="false" afterPath="$PROJECT_DIR$/CMakeLists.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/docker/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/AboutDialog.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/AboutDialog.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/BrowseDialog.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/BrowseDialog.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/ComboBox.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/ComboBox.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/DesktopIcon.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/DesktopIcon.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/DesktopWindow.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/DesktopWindow.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/DialogWindow.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/DialogWindow.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/EditField.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/EditField.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/IconTitle.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/IconTitle.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/ListBox.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/ListBox.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/Main.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/Main.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/ProgramIcon.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/ProgramIcon.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/ProgramManager.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/ProgramManager.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/ScrollArrow.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/ScrollArrow.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/Theme.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/Theme.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/WindowFrame.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/WindowFrame.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/qml/WindowManager.qml" beforeDir="false" afterPath="$PROJECT_DIR$/qml/WindowManager.qml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/clean-doublefiles.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/docker-headless.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/docker-headless.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/headless-session.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/headless-session.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/compositor_main.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/src/compositor_main.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/desktop_services.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/src/desktop_services.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/desktop_services.h" beforeDir="false" afterPath="$PROJECT_DIR$/src/desktop_services.h" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pointer_shape.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/src/pointer_shape.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pointer_shape.h" beforeDir="false" afterPath="$PROJECT_DIR$/src/pointer_shape.h" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/scenarios/chrome.sh" beforeDir="false" afterPath="$PROJECT_DIR$/tests/scenarios/chrome.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/scenarios/misc.sh" beforeDir="false" afterPath="$PROJECT_DIR$/tests/scenarios/misc.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/scenarios/progman2.sh" beforeDir="false" afterPath="$PROJECT_DIR$/tests/scenarios/progman2.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/scenarios/progman3.sh" beforeDir="false" afterPath="$PROJECT_DIR$/tests/scenarios/progman3.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/scenarios/x11b.sh" beforeDir="false" afterPath="$PROJECT_DIR$/tests/scenarios/x11b.sh" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "customColor": "",
+  "associatedIndex": 6
+}]]></component>
+  <component name="ProjectId" id="3ODUDjaHBkDkBuJXIuS4ffQud0F" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "master",
+    "javascript.preferred.runtime.type.id": "node",
+    "nodejs_package_manager_path": "npm"
+  }
+}]]></component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-WS-263.7307.348" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="6b9a0b49-a2af-44c0-a618-51f65e9b7637" name="Changes" comment="" />
+      <created>1798677515952</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1798677515952</updated>
+      <workItem from="1798677518372" duration="224000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+</project>

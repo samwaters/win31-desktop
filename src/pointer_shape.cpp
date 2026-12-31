@@ -1,14 +1,19 @@
 #include "pointer_shape.h"
 
+#include <QBuffer>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
 #include <QGuiApplication>
+#include <QImageReader>
 #include <QList>
 #include <QMetaObject>
 #include <QMouseEvent>
 #include <QSaveFile>
+#include <QtEndian>
 #include <iterator>
+
+#include "settings.h"
 
 namespace {
 
@@ -284,7 +289,8 @@ void writeWord(QIODevice &device, quint32 value)
 }
 
 // The X cursor file format: a table of contents, then one image per size.
-bool writeCursorFile(const QString &path, const PointerPicture &picture)
+// `base` is the picture at its plain size; the larger sizes repeat its pixels.
+bool writeCursorFile(const QString &path, const QImage &base, int hotX, int hotY)
 {
     static const quint32 imageType = 0xfffd0002;
     static const int cell = 32;
@@ -303,8 +309,9 @@ bool writeCursorFile(const QString &path, const PointerPicture &picture)
     QList<QImage> images;
     quint32 position = 16 + 12 * quint32(count);
     for (int scale : scales) {
-        // Programs expect an image as large as the size it is filed under.
-        const QImage image = PointerShape::image(picture, scale, cell);
+        const QImage image = base.scaled(base.width() * scale, base.height() * scale, Qt::IgnoreAspectRatio,
+                                         Qt::FastTransformation)
+                                 .convertToFormat(QImage::Format_ARGB32_Premultiplied);
         writeWord(file, imageType);
         writeWord(file, quint32(cell * scale));
         writeWord(file, position);
@@ -319,8 +326,8 @@ bool writeCursorFile(const QString &path, const PointerPicture &picture)
         writeWord(file, 1);
         writeWord(file, quint32(image.width()));
         writeWord(file, quint32(image.height()));
-        writeWord(file, quint32(picture.hotX * scales[i]));
-        writeWord(file, quint32(picture.hotY * scales[i]));
+        writeWord(file, quint32(hotX * scales[i]));
+        writeWord(file, quint32(hotY * scales[i]));
         writeWord(file, 0);
         for (int y = 0; y < image.height(); ++y) {
             const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
@@ -330,6 +337,117 @@ bool writeCursorFile(const QString &path, const PointerPicture &picture)
     }
     return file.commit();
 }
+
+// Programs expect an image as large as the size it is filed under.
+QImage onCell(const QImage &picture)
+{
+    static const int cell = 32;
+    if (picture.width() >= cell && picture.height() >= cell)
+        return picture;
+    QImage image(qMax(cell, picture.width()), qMax(cell, picture.height()), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x)
+            image.setPixel(x, y, picture.pixel(x, y));
+    }
+    return image;
+}
+
+quint32 wordAt(const QByteArray &data, qsizetype offset)
+{
+    return qFromLittleEndian<quint32>(reinterpret_cast<const uchar *>(data.constData()) + offset);
+}
+
+// An X cursor file holds the picture at several sizes (and, when it moves,
+// several frames of each). The first one nearest the desktop's own size is
+// taken.
+PointerImage readXCursor(const QByteArray &data)
+{
+    static const quint32 imageType = 0xfffd0002;
+    PointerImage result;
+    if (data.size() < 16)
+        return result;
+    const quint32 entries = wordAt(data, 12);
+    const qsizetype table = wordAt(data, 4);
+    if (entries > 4096 || table < 16 || table + 12 * qsizetype(entries) > data.size())
+        return result;
+
+    qsizetype best = -1;
+    int bestDistance = 0;
+    for (quint32 i = 0; i < entries; ++i) {
+        const qsizetype entry = table + 12 * qsizetype(i);
+        if (wordAt(data, entry) != imageType)
+            continue;
+        const int distance = qAbs(int(wordAt(data, entry + 4)) - 32);
+        if (best < 0 || distance < bestDistance) {
+            best = qsizetype(wordAt(data, entry + 8));
+            bestDistance = distance;
+        }
+    }
+    if (best < 0 || best + 36 > data.size())
+        return result;
+    const quint32 width = wordAt(data, best + 16);
+    const quint32 height = wordAt(data, best + 20);
+    if (width == 0 || height == 0 || width > 512 || height > 512
+        || best + 36 + 4 * qsizetype(width) * qsizetype(height) > data.size())
+        return result;
+
+    QImage image(int(width), int(height), QImage::Format_ARGB32_Premultiplied);
+    qsizetype offset = best + 36;
+    for (int y = 0; y < image.height(); ++y) {
+        QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+        for (int x = 0; x < image.width(); ++x, offset += 4)
+            line[x] = wordAt(data, offset);
+    }
+    result.image = image;
+    result.hotX = int(qMin(wordAt(data, best + 24), width - 1));
+    result.hotY = int(qMin(wordAt(data, best + 28), height - 1));
+    return result;
+}
+
+// A Windows cursor is an icon file whose directory gives the hot spot.
+PointerImage readWindowsCursor(const QByteArray &data)
+{
+    PointerImage result;
+    QBuffer buffer;
+    buffer.setData(data);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer, "ico");
+    const QImage image = reader.read();
+    if (image.isNull() || data.size() < 22)
+        return result;
+    const uchar *bytes = reinterpret_cast<const uchar *>(data.constData());
+    result.image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    if (bytes[2] == 2) {
+        result.hotX = qMin(int(qFromLittleEndian<quint16>(bytes + 10)), image.width() - 1);
+        result.hotY = qMin(int(qFromLittleEndian<quint16>(bytes + 12)), image.height() - 1);
+    }
+    return result;
+}
+
+QString hexName(const QString &file)
+{
+    return QString::fromLatin1(file.toUtf8().toHex());
+}
+
+struct ListedShape {
+    Qt::CursorShape shape;
+    const char *name;
+    const char *key;
+};
+const ListedShape listedShapes[] = {
+    {Qt::ArrowCursor, "Arrow", "Arrow"},
+    {Qt::IBeamCursor, "I-Beam", "IBeam"},
+    {Qt::WaitCursor, "Wait", "Wait"},
+    {Qt::CrossCursor, "Crosshair", "Crosshair"},
+    {Qt::UpArrowCursor, "Up Arrow", "UpArrow"},
+    {Qt::SizeAllCursor, "Size", "SizeAll"},
+    {Qt::SizeFDiagCursor, "Size NWSE", "SizeNWSE"},
+    {Qt::SizeBDiagCursor, "Size NESW", "SizeNESW"},
+    {Qt::SizeHorCursor, "Size WE", "SizeWE"},
+    {Qt::SizeVerCursor, "Size NS", "SizeNS"},
+    {Qt::PointingHandCursor, "Hand", "Hand"},
+};
 
 } // namespace
 
@@ -386,6 +504,8 @@ QImage PointerShape::image(const PointerPicture &picture, int scale, int canvas)
 
 bool PointerShape::writeTheme(const QString &iconsDirectory, const QString &themeName)
 {
+    m_themeIcons = iconsDirectory;
+    m_themeName = themeName;
     const QString themeDirectory = iconsDirectory + QLatin1Char('/') + themeName;
     const QString cursorDirectory = themeDirectory + QStringLiteral("/cursors");
     if (!QDir().mkpath(cursorDirectory))
@@ -400,7 +520,11 @@ bool PointerShape::writeTheme(const QString &iconsDirectory, const QString &them
 
     for (const PointerPicture &entry : pictures()) {
         const QString first = cursorDirectory + QLatin1Char('/') + entry.names.first();
-        if (!writeCursorFile(first, entry))
+        const auto replaced = m_replaced.constFind(int(entry.shape));
+        const bool written = replaced != m_replaced.constEnd()
+            ? writeCursorFile(first, onCell(replaced->image), replaced->hotX, replaced->hotY)
+            : writeCursorFile(first, image(entry, 1, 32), entry.hotX, entry.hotY);
+        if (!written)
             return false;
         for (qsizetype i = 1; i < entry.names.size(); ++i) {
             const QString alias = cursorDirectory + QLatin1Char('/') + entry.names.at(i);
@@ -410,6 +534,133 @@ bool PointerShape::writeTheme(const QString &iconsDirectory, const QString &them
         }
     }
     return true;
+}
+
+int PointerShape::hotX() const
+{
+    const auto replaced = m_replaced.constFind(int(m_current));
+    return replaced != m_replaced.constEnd() ? replaced->hotX : picture(m_current).hotX;
+}
+
+int PointerShape::hotY() const
+{
+    const auto replaced = m_replaced.constFind(int(m_current));
+    return replaced != m_replaced.constEnd() ? replaced->hotY : picture(m_current).hotY;
+}
+
+QString PointerShape::source() const
+{
+    const auto replaced = m_replaced.constFind(int(m_current));
+    return replaced != m_replaced.constEnd() ? pictureUrl(int(m_current), replaced->file) : QString();
+}
+
+PointerImage PointerShape::readCursorFile(const QString &path)
+{
+    PointerImage result;
+    QFile file(path);
+    if (path.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024)
+        return result;
+    const QByteArray data = file.readAll();
+    if (data.startsWith("Xcur"))
+        result = readXCursor(data);
+    else if (data.size() > 4 && data.at(0) == 0 && data.at(1) == 0 && (data.at(2) == 1 || data.at(2) == 2)
+             && data.at(3) == 0)
+        result = readWindowsCursor(data);
+    if (result.image.isNull())
+        return result;
+
+    // A picture much larger than a pointer is brought down to size.
+    static const int limit = 64;
+    if (result.image.width() > limit || result.image.height() > limit) {
+        const QImage smaller = result.image.scaled(limit, limit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        result.hotX = result.hotX * smaller.width() / result.image.width();
+        result.hotY = result.hotY * smaller.height() / result.image.height();
+        result.image = smaller;
+    }
+    result.file = path;
+    return result;
+}
+
+QVariantList PointerShape::shapes() const
+{
+    QVariantList list;
+    for (const ListedShape &listed : listedShapes) {
+        const auto replaced = m_replaced.constFind(int(listed.shape));
+        list.append(QVariantMap{
+            {QStringLiteral("shape"), int(listed.shape)},
+            {QStringLiteral("name"), QString::fromLatin1(listed.name)},
+            {QStringLiteral("key"), QString::fromLatin1(listed.key)},
+            {QStringLiteral("file"), replaced != m_replaced.constEnd() ? replaced->file : QString()},
+        });
+    }
+    return list;
+}
+
+QString PointerShape::pictureUrl(int shape, const QString &file) const
+{
+    return QStringLiteral("image://pointer/%1/%2").arg(shape).arg(hexName(file));
+}
+
+QVariantMap PointerShape::inspect(const QString &file) const
+{
+    const PointerImage read = readCursorFile(file);
+    return {
+        {QStringLiteral("valid"), !read.image.isNull()},
+        {QStringLiteral("width"), read.image.width()},
+        {QStringLiteral("height"), read.image.height()},
+        {QStringLiteral("hotX"), read.hotX},
+        {QStringLiteral("hotY"), read.hotY},
+    };
+}
+
+bool PointerShape::replace(int shape, const QString &file)
+{
+    if (file.isEmpty()) {
+        if (m_replaced.remove(shape) == 0)
+            return true;
+    } else {
+        const PointerImage read = readCursorFile(file);
+        if (read.image.isNull())
+            return false;
+        m_replaced.insert(shape, read);
+    }
+    if (!m_themeName.isEmpty())
+        writeTheme(m_themeIcons, m_themeName);
+    emit changed();
+    return true;
+}
+
+void PointerShape::load(const Settings &settings)
+{
+    for (const ListedShape &listed : listedShapes) {
+        const QString file = settings.text(QStringLiteral("Cursors"), QString::fromLatin1(listed.key));
+        if (file.isEmpty())
+            continue;
+        const PointerImage read = readCursorFile(file);
+        if (!read.image.isNull())
+            m_replaced.insert(int(listed.shape), read);
+    }
+}
+
+PointerImageProvider::PointerImageProvider()
+    : QQuickImageProvider(QQuickImageProvider::Image)
+{
+}
+
+QImage PointerImageProvider::requestImage(const QString &id, QSize *size, const QSize &)
+{
+    const qsizetype slash = id.indexOf(QLatin1Char('/'));
+    const int shape = (slash < 0 ? id : id.left(slash)).toInt();
+    const QString file = slash < 0 ? QString() : QString::fromUtf8(QByteArray::fromHex(id.mid(slash + 1).toLatin1()));
+
+    QImage image;
+    if (!file.isEmpty())
+        image = PointerShape::readCursorFile(file).image;
+    if (image.isNull())
+        image = PointerShape::image(PointerShape::picture(Qt::CursorShape(shape)), 1);
+    if (size)
+        *size = image.size();
+    return image;
 }
 
 void PointerShape::setForcedShape(int shape)

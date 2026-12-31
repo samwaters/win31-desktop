@@ -40,6 +40,7 @@ WindowFrame {
     active: WindowManager.activeWindow === window && WindowManager.modalCount === 0
     visible: !minimized
     minBox: true
+    snapToGrid: true
     maxBox: true
 
     onActivated: {
