@@ -110,6 +110,53 @@ The first run builds the image from `docker/Dockerfile`; the result is in
 sh scripts/docker-build.sh
 ```
 
+## Packages
+
+Packages for Debian, Ubuntu, Fedora and openSUSE are built by three scripts.
+Each has to run on the system it builds for, most easily in a container:
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src debian:stable sh scripts/build-deb.sh --deps
+```
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src fedora:latest sh scripts/build-rpm.sh --deps
+```
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src opensuse/tumbleweed sh scripts/build-rpm.sh --deps
+```
+
+- `scripts/build-deb.sh` builds `dist/win31de_<version>_<system>_<architecture>.deb`
+  (`debian13`, `ubuntu26.04`, …) from the files in `debian/`.
+- `scripts/build-rpm.sh` builds `dist/win31de-<version>-1.<system>.<architecture>.rpm`
+  (`fc45`, `opensuse`, …) from `packaging/rpm/win31de.spec`.
+- `--deps` first installs what the build needs, so it wants root and a
+  throwaway system. Without it the build tools must already be there.
+- The version is the argument after the options, or else the latest `v*` git
+  tag, or else the one in `CMakeLists.txt`.
+- `scripts/check-install.sh debian:stable fedora:latest …` asks each system's
+  package manager whether the package in `dist/` could be installed there,
+  without installing it.
+
+The desktop uses a private part of Qt, so a package only installs on the
+release it was built on and has to be rebuilt when that release's Qt changes.
+
+### Releases
+
+`.github/workflows/packages.yml` builds all four packages on every push to
+`main` and every pull request, and keeps them as downloads on the run. Pushing
+a tag publishes them as a GitHub release, with that version's section of
+`CHANGELOG.md` as the notes:
+
+```sh
+git tag v1.04
+```
+
+```sh
+git push origin v1.04
+```
+
 ## Running
 
 Inside an existing Wayland or X11 session the desktop opens in a window:
@@ -289,6 +336,15 @@ the Mouse, Keyboard and Date/Time items), `color.sh`, `desktop.sh`,
 WIN31DE_TIMEDATECTL=/src/tests/fake-timedatectl sh scripts/docker-headless.sh tests/scenarios/control2.sh
 ```
 
+`sysbox.sh` clicks and double-clicks the system menu box of each kind of
+window. `package.sh` is a short tour that does not depend on which programs
+are installed, for trying an installed package: in a container of the system
+the package is for, install it with `xvfb`, `xdotool` and ImageMagick, then
+
+```sh
+sh scripts/headless-session.sh /usr/bin out/package tests/scenarios/package.sh
+```
+
 The Network window has two. The first plays against a stand-in for `nmcli`
 (`tests/fake-nmcli/nmcli`, password `secret123`) that pretends to be a
 machine with a wired connection and a wireless card; `FAKE_NM_MODE=nowifi`
@@ -372,3 +428,10 @@ SCREEN=2048x1536 POINTER_SCALE=2 OUT_DIR=out/twice sh scripts/docker-headless.sh
   font used for the desktop's own menus and dialogs cannot be changed.
 - **Program Manager.** The Help menu's contents and the Shortcut Key field
   are present but disabled. There is no File Manager.
+
+## Licence
+
+Win31DE is free software under the GNU General Public License, version 2 or
+version 3 at your choice; see [COPYING](COPYING). The two bitmap fonts built
+into it are from the Wine project, under the GNU Lesser General Public
+License 2.1 or later; see [assets/fonts/README.md](assets/fonts/README.md).

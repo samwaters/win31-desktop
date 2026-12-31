@@ -9,9 +9,13 @@ FocusScope {
     property Item target: null
     property string mode: ""          // "", "menu", "move" or "size"
     property rect startGeometry
+    // Where the box that opened the menu is, and when the mouse opened it: a
+    // second click there within the double-click time closes the window.
+    property rect boxRect
+    property double openedByMouseAt: 0
     signal dismissed()
 
-    function show(window) {
+    function show(window, fromKeyboard) {
         target = window
         popup.items = window.mdiChild ? childItems(window) : windowItems(window)
         var anchor = window.menuAnchor()
@@ -23,6 +27,14 @@ FocusScope {
         popup.x = Math.max(0, Math.min(menu.width - popup.width, left))
         popup.y = Math.max(0, Math.min(menu.height - popup.height, top))
         popup.selectFirst()
+        if (window.minimized)
+            boxRect = Qt.rect(0, 0, 0, 0)
+        else if (anchor)
+            boxRect = Qt.rect(anchor.x, anchor.y - Theme.menuHeight, Theme.captionButton, Theme.menuHeight)
+        else
+            boxRect = window.mapToItem(menu, window.capLeft, window.capTop,
+                                       Theme.captionButton, Theme.captionButton)
+        openedByMouseAt = fromKeyboard ? 0 : Date.now()
         mode = "menu"
         forceActiveFocus()
     }
@@ -114,6 +126,11 @@ FocusScope {
                 if (mouse.x >= anchor.x - 22 && mouse.x < anchor.x + Theme.iconSize + 22
                         && mouse.y >= anchor.y && mouse.y < anchor.y + Theme.iconSpacingY)
                     window.doRestore()
+            } else if (wasMenu && window && mouse.button === Qt.LeftButton
+                       && Date.now() - menu.openedByMouseAt <= Config.doubleClickSpeed
+                       && mouse.x >= menu.boxRect.x && mouse.x < menu.boxRect.x + menu.boxRect.width
+                       && mouse.y >= menu.boxRect.y && mouse.y < menu.boxRect.y + menu.boxRect.height) {
+                window.doClose()
             }
         }
     }

@@ -1,0 +1,137 @@
+name: Packages
+
+# Every push and pull request: build a package on each system it is for, kept
+# as a download on the run. A tag such as v1.03 also publishes the packages as
+# a release with that version.
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The desktop uses a private part of Qt, so each package is built on
+          # the system it is for and only installs there.
+          - name: debian
+            image: debian:stable
+            script: scripts/build-deb.sh
+            file: '*.deb'
+          - name: ubuntu
+            image: ubuntu:latest
+            script: scripts/build-deb.sh
+            file: '*.deb'
+          - name: fedora
+            image: fedora:latest
+            script: scripts/build-rpm.sh
+            file: '*.rpm'
+          - name: opensuse
+            image: opensuse/tumbleweed
+            script: scripts/build-rpm.sh
+            file: '*.rpm'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # all tags, which the version number comes from
+
+      - name: Work out the version
+        id: version
+        run: |
+          . scripts/packaging-common.sh
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            read_arguments "$GITHUB_REF_NAME"
+          else
+            read_arguments
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The build works on its own copy inside the container, so that
+      # everything it touches belongs to the container's own user.
+      - name: Build the package in ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          SCRIPT: ${{ matrix.script }}
+          FILE: ${{ matrix.file }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src" "$IMAGE" sh -c "
+            set -eu
+            cp -R /src /build
+            cd /build
+            sh $SCRIPT --deps $VERSION
+            cp dist/$FILE /src/dist/
+          "
+          ls -l dist
+
+      - name: Check that it could be installed
+        run: sh scripts/check-install.sh ${{ matrix.image }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.name }}
+          path: dist/${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: packages
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+
+          # This version's section of the changelog, if it has one.
+          awk -v heading="## $version" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+
+          cat >> notes.md <<'EOF'
+
+          ## Installing
+
+          Each package is for one system and the Qt it ships. Install the one
+          for yours:
+
+          ```
+          sudo apt install ./win31de_*_debian*.deb                               # Debian stable
+          sudo apt install ./win31de_*_ubuntu*.deb                               # Ubuntu LTS
+          sudo dnf install ./win31de-*.fc*.rpm                                   # Fedora
+          sudo zypper install --allow-unsigned-rpm ./win31de-*.opensuse.*.rpm    # openSUSE Tumbleweed
+          ```
+
+          Then choose "Win31DE" from the session list of the display manager,
+          or run `win31de-session` from a text console.
+
+          The file name says which release a package was built on. After the
+          system's Qt is updated the package has to be rebuilt, because the
+          desktop uses a private part of Qt.
+          EOF
+
+          gh release create "$GITHUB_REF_NAME" packages/*.deb packages/*.rpm \
+            --title "Win31DE $version" --notes-file notes.md

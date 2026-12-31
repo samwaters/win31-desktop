@@ -1,12 +1,22 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Win31DE VERSION 1.03 LANGUAGES C CXX)
+project(Win31DE VERSION 1.04 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
 include(GNUInstallDirs)
+
+# The version the program reports. Package builds pass their own, which can be
+# longer than a CMake version (1.04+3.gabc1234); left empty, it is the
+# project's.
+set(WIN31DE_VERSION "" CACHE STRING "Version shown by the program, if not the project's")
+if(WIN31DE_VERSION STREQUAL "")
+    set(WIN31DE_REPORTED_VERSION "${PROJECT_VERSION}")
+else()
+    set(WIN31DE_REPORTED_VERSION "${WIN31DE_VERSION}")
+endif()
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick Widgets WaylandCompositor)
 # Qt's own translation of libinput events into key, mouse and touch events
@@ -152,7 +162,7 @@ qt6_generate_wayland_protocol_server_sources(win31de-compositor
 )
 
 target_include_directories(win31de-compositor PRIVATE src)
-target_compile_definitions(win31de-compositor PRIVATE WIN31DE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(win31de-compositor PRIVATE WIN31DE_VERSION="${WIN31DE_REPORTED_VERSION}")
 
 target_link_libraries(win31de-compositor PRIVATE
     Qt6::Core

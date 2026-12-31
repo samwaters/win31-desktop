@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+# Called by dpkg-buildpackage, which scripts/build-deb.sh runs.
+
+# DEB_VERSION_UPSTREAM: the version at the top of debian/changelog.
+include /usr/share/dpkg/pkg-info.mk
+
+%:
+	dh $@ --buildsystem=cmake
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DWIN31DE_VERSION=$(DEB_VERSION_UPSTREAM)
+
+# The program starts and knows its version. The screenshot scenarios in tests/
+# need a display and are run separately.
+override_dh_auto_test:
+	QT_QPA_PLATFORM=offscreen obj-*/win31de-compositor --version

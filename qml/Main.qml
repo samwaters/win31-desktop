@@ -189,7 +189,7 @@ WaylandCompositor {
                 target: WindowManager
                 function onSystemMenuRequested(window, fromKeyboard) {
                     WindowManager.dismissPopups()
-                    systemMenu.show(window)
+                    systemMenu.show(window, fromKeyboard)
                 }
                 function onTaskListRequested() {
                     WindowManager.dismissPopups()

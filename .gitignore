@@ -3,3 +3,14 @@ build-*/
 out/
 *.user
 .DS_Store
+
+# left behind by the package builds
+dist/
+obj-*/
+redhat-linux-build/
+debian/changelog
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/win31de/

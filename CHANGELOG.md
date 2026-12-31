@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.04 — 2026-12-31
+
+Double-clicking the system menu box, and packages. The double-click has been
+checked in the Linux container at normal and double size. Each of the four
+packages has been built in a container of its system (Debian 13, Ubuntu
+26.04, Fedora 45, openSUSE Tumbleweed), installed in a fresh one, and the
+installed desktop started and driven there. The release workflow itself has
+not run on GitHub yet, and none of this has been confirmed on hardware.
+
+### Added
+
+- **Packages.** `scripts/build-deb.sh` builds a `.deb` for Debian or Ubuntu
+  and `scripts/build-rpm.sh` an `.rpm` for Fedora or openSUSE, each on the
+  system it is for. `scripts/check-install.sh` asks a system's package manager
+  whether the result could be installed there.
+- **Releases.** A GitHub workflow builds the four packages on every push and
+  pull request, and publishes them as a release when a `v*` tag is pushed.
+- **Licence.** The project is now under the GNU General Public License,
+  version 2 or version 3 at your choice (`COPYING`); the packages say so.
+- Two test scenarios: `sysbox.sh` for the system menu box, and `package.sh`,
+  a short tour for trying an installed package.
+
+### Changed
+
+- Package builds pass the program its version (`-DWIN31DE_VERSION=…`), so the
+  About box and `--version` show the version of the package.
+
+### Fixed
+
+- **Double-clicking the system menu box did nothing.** The first click opened
+  the menu, which then took the second click as a click outside it. A second
+  click on the box within the double-click time now closes the window, as in
+  Windows 3.1; a slower one only closes the menu. This covers application
+  windows, the desktop's own windows, group windows (which close to their
+  icon) and a maximized group's box in the menu bar.
+
 ## 1.03 — 2026-12-30
 
 Control Panel, with its Color, Fonts, Mouse, Desktop, Keyboard, Date/Time and

@@ -1,0 +1,48 @@
+Source: win31de
+Section: x11
+Priority: optional
+Maintainer: Sam Waters <sam@t-rex-labs.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               pkgconf,
+               libdrm-dev,
+               libinput-dev,
+               libmtdev-dev,
+               libseat-dev,
+               libts-dev,
+               libudev-dev,
+               libwayland-dev,
+               libxcb-composite0-dev,
+               libxcb1-dev,
+               libxkbcommon-dev,
+               qt6-base-dev,
+               qt6-base-private-dev,
+               qt6-declarative-dev,
+               qt6-wayland-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: win31de
+Architecture: any
+Depends: qml6-module-qtqml,
+         qml6-module-qtquick,
+         qml6-module-qtquick-window,
+         qml6-module-qtwayland-compositor,
+         xwayland,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: dbus-daemon | dbus,
+            fontconfig,
+            network-manager,
+            qt6-wayland
+Description: Windows 3.1 style desktop for Wayland
+ A desktop environment that looks and behaves like Windows 3.1: Program
+ Manager with its groups, the original window frames, menus and dialogs, Task
+ List, Control Panel and a Network window. It is a Wayland compositor built on
+ Qt 6, and runs X11 programs through Xwayland.
+ .
+ After installing, choose "Win31DE" from the session list of the display
+ manager, or run win31de-session from a text console.
+ .
+ The desktop uses a private part of Qt, so this package has to be rebuilt when
+ the Qt of the system changes.
