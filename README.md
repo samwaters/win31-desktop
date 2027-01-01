@@ -64,8 +64,10 @@ Wine (see `assets/fonts/README.md`).
   and, where systemd allows it, can shut down or restart the computer.
 - **Mouse wheel.** The wheel, and two-finger scrolling on a touchpad, scroll
   Wayland and X11 programs and the desktop's own lists and group windows.
-  A window only gets the wheel, and only sees the pointer, where it is not
-  covered by another window.
+  Programs are given the exact amount, so fingers on a touchpad scroll
+  smoothly rather than a notch at a time. A window only gets the wheel and
+  clicks, and only sees the pointer, where it is not covered by another
+  window.
 - **Network.** A "Network" icon sits at the bottom of the desktop from the
   start. Opened, it shows what the machine is connected to (connection,
   device, address and gateway) and the saved connections, each of which can
@@ -81,6 +83,12 @@ Wine (see `assets/fonts/README.md`).
   is plugged in simply appears in the list: nothing is mounted by itself and
   nothing pops up. Closing it puts it back to an icon. It works through
   UDisks; see "Drives" below.
+- **Keychain.** A "Keychain" icon sits next to Drives. It shows the
+  passwords saved in the password store (GNOME Keyring or KDE Wallet,
+  whichever is picked the first time it is opened) and adds, shows, changes
+  and deletes them, locks and unlocks the keychain and changes its
+  password. Closing it puts it back to an icon. Programs that save
+  passwords use the same store. See "Keychain" below.
 - **Control Panel.** An item in the Main group opens Control Panel, a window
   of its own with the Color, Fonts, Mouse, Desktop, Keyboard, Date/Time and
   Cursors items, each a dialog laid out and worded as the original was. See
@@ -96,7 +104,8 @@ Program Manager's groups, items and layout are kept in
 
 Requirements: CMake 3.21+, a C and C++17 compiler, Qt 6.5 or newer (Core, DBus, Gui,
 Qml, Quick, Svg, Widgets, Wayland Compositor, and the private headers of Qt
-Base), `wayland-server`, `xcb`, `xcb-composite`, `xcb-xtest`, and for the login session's
+Base), `wayland-server`, `xcb`, `xcb-composite`, `xcb-xtest`, `libgcrypt` for the
+Keychain, and for the login session's
 keyboard and mouse `libseat`, `libinput`, `libudev` and `libdrm`. On Debian
 or Ubuntu:
 
@@ -105,7 +114,7 @@ sudo apt install build-essential cmake ninja-build pkg-config \
     qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev libwayland-dev \
     libxkbcommon-dev libxcb1-dev libxcb-composite0-dev libxcb-xtest0-dev \
     qt6-base-private-dev libseat-dev libinput-dev libudev-dev libdrm-dev \
-    libmtdev-dev libts-dev \
+    libmtdev-dev libts-dev libgcrypt20-dev \
     qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtwayland-compositor \
     qt6-wayland xwayland
 ```
@@ -166,11 +175,11 @@ a tag publishes them as a GitHub release, with that version's section of
 `CHANGELOG.md` as the notes:
 
 ```sh
-git tag v1.05
+git tag v1.07
 ```
 
 ```sh
-git push origin v1.05
+git push origin v1.07
 ```
 
 ## Running
@@ -279,6 +288,48 @@ and lists nothing.
 - `WIN31DE_UDISKS_BUS` gives the address of another D-Bus to find UDisks on,
   for testing.
 
+### Keychain
+
+The desktop keeps no passwords itself. The Keychain window is a front end to
+one of two existing password stores, **GNOME Keyring** or **KDE Wallet**.
+Both speak the freedesktop Secret Service standard on the session D-Bus, so
+programs that save passwords (browsers, mail programs, git, anything that
+uses `libsecret`) find the store without knowing which one it is.
+
+- **Choosing.** The first time Keychain is opened it asks which store to
+  use; a store that is not installed is greyed. The choice is kept in
+  `win31de.ini` (`[Keychain] Provider=gnome` or `kde`) and can be changed
+  with the Store button. Install `gnome-keyring`, or `kwallet6` (called
+  `kf6-kwallet` or `kwalletd6` on other systems), to have one to choose.
+- **Starting.** The chosen store is started with the desktop, before the
+  window is ever opened, and ends with it, so a keychain that was unlocked
+  does not stay open after logging out. If another store is already running
+  when the desktop starts (a login manager may start GNOME Keyring itself),
+  that one is used and the window says so.
+- **The keychain's password.** A new keychain is made, unlocked and (with
+  GNOME Keyring) given another password in the desktop's own dialogs. With
+  the login password as the keychain's password, the store's login module
+  (`libpam-gnome-keyring` or `libpam-kwallet5`, where the login manager
+  uses it) opens the keychain at login. KDE Wallet changes a wallet's
+  password in its own dialog, and either store shows its own dialog when
+  another program asks for a password while the keychain is locked; those
+  appear in a Windows 3.1 frame, with the store's own contents.
+- **Saved passwords.** The list shows each password's name and when it
+  last changed; the box below shows what the program that saved it recorded
+  about it. Show reveals the selected password until something else is
+  selected, the keychain is locked or the window is put away. New adds one
+  with a name, a user name and what it is used for; Edit changes the name
+  and the password; Delete asks first.
+- **How passwords travel.** Between the desktop and the store they cross
+  the session bus encrypted with a key agreed for the session, where the
+  store can do that (KDE Wallet needs its `qca` OpenSSL plugin for it),
+  and otherwise as every Secret Service program sends them. They are never
+  put on a command line or written to a file by the desktop. KDE Wallet is
+  unlocked the way its login module does it, with a salted hash of the
+  password, not the password.
+- **Wireless passwords are not in it.** NetworkManager keeps those itself;
+  the Network window does not use the keychain.
+
 ### Icons
 
 Program icons are looked up by name the way the freedesktop icon theme rules
@@ -324,7 +375,10 @@ Help is shown in each dialog but is not available.
 - **Mouse.** Double Click Speed (with the TEST pad) and Mouse Trails work
   everywhere. Mouse Tracking Speed and Swap Left/Right Buttons need the
   desktop to own the mouse, so they are greyed unless it runs as the login
-  session with input through the seat.
+  session with input through the seat. Tap to Click is an addition to the
+  original dialog: with it ticked, a tap on a touchpad is a click (two
+  fingers for the right button, three for the middle). It is greyed unless
+  the login session has a touchpad, and is off to begin with.
 - **Desktop.** Pattern (the original thirteen names, redrawn, with Edit
   Pattern), Wallpaper (pictures in `~/.local/share/win31de/wallpapers`, or
   any picture by its path; centred or tiled), Fast "Alt+Tab" Switching,
@@ -429,8 +483,24 @@ and take it out:
 FAKE_UDISKS=1 sh scripts/docker-headless.sh tests/scenarios/drives.sh
 ```
 
+The Keychain window is played against the real stores, GNOME Keyring and
+KDE Wallet, on a session bus of the test's own, with `secret-tool` as the
+program that saves and reads passwords. Each run makes a keychain, adds,
+shows, edits and deletes passwords, locks and unlocks, changes the
+keychain's password, restarts the desktop, and checks what the program
+sees along the way (`checks.log`):
+
+```sh
+SESSION_BUS=1 KEYCHAIN_STORE=gnome sh scripts/docker-headless.sh tests/scenarios/keychain.sh
+SESSION_BUS=1 KEYCHAIN_STORE=kde sh scripts/docker-headless.sh tests/scenarios/keychain.sh
+```
+
 `wheel.sh` scrolls a Wayland and an X11 program, and `hover.sh` checks that a
-window covered by Program Manager no longer sees the pointer. `groups.sh`
+window covered by Program Manager no longer sees the pointer.
+`clickthrough.sh` checks that clicks on the empty parts of Program Manager
+stay there, with an application behind it. `firefox.sh` types into Firefox,
+switches away and back, and with `FIREFOX_TITLEBAR=1` drags it by its own
+title bar. `groups.sh`
 opens every group; with `HOME_SEED=tests/seeds/apps` the home directory has a
 program for each category, and with `HOME_SEED=tests/seeds/old-groups` it has
 a Program Manager file saved by an older version, with everything in
@@ -439,7 +509,9 @@ Applications, to show it being sorted.
 The login session's input path has its own check, which needs a privileged
 container to make virtual input devices. It runs the desktop as a user who
 may not open those devices, with `seatd` as the seat, then clicks, types,
-switches to a second session and back, and turns the mouse wheel over a list:
+switches to a second session and back, and turns the mouse wheel over a list.
+On a virtual touchpad it then taps with Tap to Click off and on, and scrolls
+an application with two fingers:
 
 ```sh
 sh scripts/docker-seat.sh
@@ -477,16 +549,22 @@ SCREEN=2048x1536 POINTER_SCALE=2 OUT_DIR=out/twice sh scripts/docker-headless.sh
   and plugging in have been played against a script that imitates UDisks on
   D-Bus. A real UDisks, real polkit rules and real drives have not been
   tried. Optical discs are the least certain.
-- **Touchpad scrolling is unchecked.** The wheel has been turned on a virtual
-  mouse through the seat. Two-finger scrolling takes the same route from a
-  different kind of event, which the container cannot produce.
+- **Touchpads are checked on a virtual one only.** Two-finger scrolling and
+  Tap to Click have been played on a virtual touchpad through the seat; no
+  real touchpad has been tried. There is no setting for the scrolling
+  direction or speed.
+- **Scrolling X11 programs.** XWayland does nothing with the wheel until it
+  is sent an end-of-event marker that Qt's seat is too old a version to
+  include, so the desktop sends that marker itself. If an XWayland ever
+  objects, `WIN31DE_X11_WHEEL=buttons` sends the wheel as button presses
+  instead, a whole notch at a time.
 - **Old Wayland seat version.** Qt's compositor module offers `wl_seat`
   version 4 and `wl_data_device_manager` version 1. Clients that insist on
   newer versions (the `foot` terminal is one) refuse to start.
 - **Programs with their own title bar** keep their own look inside the
   sizing border; libadwaita programs also keep their rounded corners. This
-  has been tried with GTK 3 and GTK 4 programs on Wayland and GTK 3 on X11;
-  browsers and Electron programs have not been tried.
+  has been tried with GTK 3 and GTK 4 programs and Firefox on Wayland and
+  GTK 3 on X11; Chromium and Electron programs have not been tried.
 - **X11 support is basic.** Windows, menus, keyboard and mouse work. The
   clipboard is not shared between X11 and Wayland programs, and there is no
   X11 drag and drop, system tray or window icon support. Only `xterm`,
@@ -502,6 +580,15 @@ SCREEN=2048x1536 POINTER_SCALE=2 OUT_DIR=out/twice sh scripts/docker-headless.sh
   (which need the login session), setting a real clock through `timedatectl`,
   and Fonts on a machine with a full set of fonts have not been run. The
   screen savers have not been timed on real hardware.
+- **Keychain is checked in the container only.** GNOME Keyring 48 and KDE
+  Wallet 6.13 (`kwalletd6`) were used there, each started by the desktop.
+  Not tried: a store that the login manager starts and unlocks through its
+  login module; newer KDE, where the wallet lives in `ksecretd` (the desktop
+  looks for it, but its own unlock has not met one); wallets made before KDE
+  Wallet salted its passwords, and GPG wallets, which fall back to KDE
+  Wallet's own dialog; and any store other than these two, which is used
+  through its own dialogs. Only the default keychain is shown, and a saved
+  password's details cannot be edited.
 - **Control Panel has seven items.** International, Ports, Printers, Drivers,
   Sound, Network and 386 Enhanced are not there. The Flying Windows screen
   saver and screen saver passwords are left out, and Help is disabled.

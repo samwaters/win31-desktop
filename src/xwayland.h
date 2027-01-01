@@ -117,7 +117,11 @@ class XWayland final : public QObject
     Q_OBJECT
     Q_PROPERTY(bool starting READ starting NOTIFY startingChanged)
     Q_PROPERTY(QString display READ display NOTIFY displayChanged)
-    // Whether scroll() can turn the wheel for X11 programs.
+    // Whether the wheel reaches X11 programs as button presses (scroll()).
+    // Normally it goes to XWayland as to any other program, in exact amounts
+    // (DesktopServices.scroll), and XWayland hands it on in whichever form
+    // each X11 program understands. WIN31DE_X11_WHEEL=buttons chooses the
+    // presses instead, which only ever move a whole notch at a time.
     Q_PROPERTY(bool wheelButtons READ wheelButtons NOTIFY displayChanged)
 
 public:
@@ -132,11 +136,9 @@ public:
     bool wheelButtons() const { return m_wheelButtons; }
 
     Q_INVOKABLE void start(QObject *compositor);
-    // Turns the wheel for the X11 program under the pointer. The amounts are
-    // as Qt gives them: 120 for a notch, positive away from the user or to
-    // the left. XWayland only acts on the Wayland form of the wheel when the
-    // seat is a newer version than Qt's, so the X11 form is sent instead:
-    // presses of buttons 4 to 7.
+    // Turns the wheel for the X11 program under the pointer as presses of
+    // buttons 4 to 7, when wheelButtons is set. The amounts are as Qt gives
+    // them: 120 for a notch, positive away from the user or to the left.
     Q_INVOKABLE void scroll(int horizontal, int vertical);
 
 signals:

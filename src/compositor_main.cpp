@@ -10,6 +10,7 @@
 #include <cstdlib>
 
 #include "desktop_services.h"
+#include "client_keyboards.h"
 #include "decorations.h"
 #include "display_scale.h"
 #include "drives.h"
@@ -17,6 +18,7 @@
 #include "icon_provider.h"
 #include "font_catalog.h"
 #include "input_settings.h"
+#include "keychain.h"
 #include "network.h"
 #include "pointer_shape.h"
 #include "seat_input.h"
@@ -143,8 +145,10 @@ int main(int argc, char *argv[])
     pointerShape.load(settings);
     offerPointerTheme(pointerShape);
     Decorations decorations;
+    ClientKeyboards clientKeyboards;
     Network network;
     Drives drives;
+    Keychain keychain(&settings, &desktopServices);
     XWayland xwayland;
     InputSettings inputSettings(seatInput.data());
     FontCatalog fontCatalog(&settings);
@@ -163,8 +167,10 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("displayScale"), &displayScale);
     engine.rootContext()->setContextProperty(QStringLiteral("pointerShape"), &pointerShape);
     engine.rootContext()->setContextProperty(QStringLiteral("decorations"), &decorations);
+    engine.rootContext()->setContextProperty(QStringLiteral("clientKeyboards"), &clientKeyboards);
     engine.rootContext()->setContextProperty(QStringLiteral("network"), &network);
     engine.rootContext()->setContextProperty(QStringLiteral("drives"), &drives);
+    engine.rootContext()->setContextProperty(QStringLiteral("keychain"), &keychain);
     engine.rootContext()->setContextProperty(QStringLiteral("seatInput"), seatInput.data());
     engine.rootContext()->setContextProperty(QStringLiteral("fontInfo"), chooseFonts());
     engine.rootContext()->setContextProperty(QStringLiteral("startupOptions"), startupOptions);

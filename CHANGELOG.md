@@ -1,5 +1,87 @@
 # Changelog
 
+## 1.07 — 2027-01-01
+
+Keychain: a window for the passwords saved in GNOME Keyring or KDE Wallet.
+It was played through against both stores in the Linux container, with a
+command-line program saving and reading passwords beside it. None of it has
+been confirmed on hardware yet, nor with a store that the login manager
+starts.
+
+### Added
+
+- **Keychain window.** It starts as an icon next to Drives, and Close and
+  Alt+F4 put it back to one. It lists the saved passwords and shows, adds,
+  edits and deletes them; locks and unlocks the keychain; and changes the
+  keychain's password.
+- **A choice of password store.** The first time Keychain is opened it asks
+  whether to use GNOME Keyring or KDE Wallet; the Store button asks again.
+  The desktop keeps no passwords itself: the store does, and programs that
+  save passwords through the Secret Service (`libsecret`) share it.
+- **The chosen store starts with the desktop** and ends with it, so an
+  unlocked keychain does not outlive the session.
+- **The keychain's password is asked for in the desktop's own dialogs**:
+  making a keychain and unlocking it with either store, and changing the
+  password with GNOME Keyring. KDE Wallet changes it in its own dialog.
+- Passwords cross the session bus encrypted where the store supports it.
+- Test scenario `keychain.sh`, run against each store, with both stores and
+  `secret-tool` in the test image.
+
+### Changed
+
+- **The session bus is told where the desktop's display is** when the
+  desktop is the login session, so helpers the bus starts by itself open
+  their windows on it. A password store's own prompt is one of them.
+- Minimized programs now park from the fourth icon slot; Keychain has the
+  third.
+- Building needs `libgcrypt`. The packages recommend a password store.
+
+## 1.06 — 2027-01-01
+
+Typing into Firefox, dragging windows by their own title bar, clicks that
+fell through Program Manager, smooth touchpad scrolling, and Tap to Click.
+Each was reproduced and then checked in the Linux container: Firefox itself
+for typing and dragging, and a virtual touchpad through the login seat for
+scrolling and tapping. None of it has been confirmed on hardware yet.
+
+### Added
+
+- **Tap to Click** in Control Panel's Mouse item. With it ticked, a tap on a
+  touchpad is a click: one finger for the left button, two for the right,
+  three for the middle. It is off to begin with, and greyed unless the
+  desktop runs as the login session and finds a touchpad.
+- Test scenarios `firefox.sh` and `clickthrough.sh`, Firefox in the test
+  image, and a virtual touchpad with tap and two-finger scroll steps in the
+  seat input check.
+
+### Changed
+
+- **Scrolling is smooth.** Programs are now sent the exact amount scrolled.
+  Qt's compositor rounds each scroll event down to a tenth of a notch, so
+  fingers moved slowly on a touchpad scrolled nothing and faster ones
+  scrolled in jumps. X11 programs get exact amounts too, through XWayland,
+  instead of wheel-button presses a notch at a time;
+  `WIN31DE_X11_WHEEL=buttons` brings the presses back.
+- Two fingers on a touchpad now scroll as far as they do on other desktops;
+  it was two thirds of that.
+
+### Fixed
+
+- **Some programs could not be typed into: Firefox was one.** A program may
+  hold more than one connection to the keyboard (Firefox has its own and its
+  toolkit's), and Qt's compositor sends keys to only one of them. Focus,
+  keys and modifiers now go to all of a program's keyboard connections.
+- **A window opened from Program Manager was not told it was the active
+  one** until another window had been switched to and back. Programs that
+  dim themselves, or hold back, while inactive did so from the start.
+- **Dragging a window by a title bar it draws itself went wrong.** The
+  window moved about half as far as the pointer, in fits. It now stays
+  exactly under the pointer from where the button went down.
+- **Clicks on the empty parts of a window went through it.** A click on the
+  white space of Program Manager or of a group window brought forward the
+  application behind it, and a double-click there was taken as one on the
+  desktop and opened the Task List. Clicks now stop at the window.
+
 ## 1.05 — 2026-12-31
 
 The mouse wheel, windows that are covered, program icons, groups by category,

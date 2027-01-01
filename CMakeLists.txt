@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Win31DE VERSION 1.05 LANGUAGES C CXX)
+project(Win31DE VERSION 1.07 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +25,8 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS InputSupportPrivate)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WIN31DE_X11 REQUIRED IMPORTED_TARGET xcb xcb-composite xcb-xtest wayland-server)
 pkg_check_modules(WIN31DE_SEAT REQUIRED IMPORTED_TARGET libseat libinput>=1.19 libudev libdrm)
+# The arithmetic of the Keychain's encrypted session with the password store.
+pkg_check_modules(WIN31DE_CRYPT REQUIRED IMPORTED_TARGET libgcrypt)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -34,6 +36,8 @@ qt_add_executable(win31de-compositor
     src/desktop_entry.h
     src/desktop_services.cpp
     src/desktop_services.h
+    src/client_keyboards.cpp
+    src/client_keyboards.h
     src/decorations.cpp
     src/decorations.h
     src/display_scale.cpp
@@ -48,11 +52,15 @@ qt_add_executable(win31de-compositor
     src/font_catalog.h
     src/input_settings.cpp
     src/input_settings.h
+    src/keychain.cpp
+    src/keychain.h
     src/network.cpp
     src/network.h
     src/pointer_shape.cpp
     src/pointer_shape.h
     src/seat_input.cpp
+    src/secret_crypto.cpp
+    src/secret_crypto.h
     src/seat_input.h
     src/settings.cpp
     src/settings.h
@@ -95,6 +103,10 @@ set(WIN31DE_QML_TYPES
     IconTitle
     ItemDialog
     KeyboardDialog
+    KeychainItemDialog
+    KeychainPasswordDialog
+    KeychainStoreDialog
+    KeychainWindow
     Label
     ListBox
     Main
@@ -179,6 +191,7 @@ target_link_libraries(win31de-compositor PRIVATE
     Qt6::InputSupportPrivate
     PkgConfig::WIN31DE_X11
     PkgConfig::WIN31DE_SEAT
+    PkgConfig::WIN31DE_CRYPT
 )
 
 qt_add_executable(win31de-demo-client

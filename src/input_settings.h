@@ -21,6 +21,9 @@ class InputSettings final : public QObject
     // Whether pointer speed and swapped buttons can be applied: only when
     // the desktop reads the mouse itself, in the login session.
     Q_PROPERTY(bool ownsDevices READ ownsDevices CONSTANT)
+    // Whether there is a touch pad to set tapping for; only known when the
+    // desktop reads the devices itself.
+    Q_PROPERTY(bool touchPad READ touchPad NOTIFY touchPadChanged)
     // While set, `activity` is sent for every key press, button and movement.
     Q_PROPERTY(bool watching MEMBER m_watching NOTIFY watchingChanged)
 
@@ -30,6 +33,7 @@ public:
     bool leftDown() const { return m_leftDown; }
     bool rightDown() const { return m_rightDown; }
     bool ownsDevices() const { return m_seat != nullptr; }
+    bool touchPad() const;
 
     // `speed` is 0 (about 2 a second) to 31 (30 a second); `delay` is 0
     // (a quarter of a second) to 3 (one second), as the keyboard counts them.
@@ -42,12 +46,14 @@ public:
     // 0 (slowest) to 6 (fastest); 2 is the device's own speed.
     Q_INVOKABLE void setPointerSpeed(int step);
     Q_INVOKABLE void setSwapButtons(bool swap);
+    Q_INVOKABLE void setTapToClick(bool tap);
     Q_INVOKABLE int idleSeconds() const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
     void buttonsChanged();
+    void touchPadChanged();
     void watchingChanged();
     void activity();
 

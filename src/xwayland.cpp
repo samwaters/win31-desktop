@@ -472,9 +472,12 @@ bool XWayland::connectWindowManager()
     xcb_composite_redirect_subwindows(m_connection, m_root, XCB_COMPOSITE_REDIRECT_MANUAL);
 
     const xcb_query_extension_reply_t *test = xcb_get_extension_data(m_connection, &xcb_test_id);
-    m_wheelButtons = test && test->present;
-    if (!m_wheelButtons)
-        qWarning("Xwayland has no XTEST extension; the mouse wheel may not work in X11 programs.");
+    // Only on request: see wheelButtons.
+    if (qgetenv("WIN31DE_X11_WHEEL") == "buttons") {
+        m_wheelButtons = test && test->present;
+        if (!m_wheelButtons)
+            qWarning("Xwayland has no XTEST extension; WIN31DE_X11_WHEEL=buttons is ignored.");
+    }
 
     const xcb_cursor_t cursor = createArrowCursor(m_connection, m_root);
     xcb_change_window_attributes(m_connection, m_root, XCB_CW_CURSOR, &cursor);

@@ -14,9 +14,9 @@ xdotool key Tab Tab Tab Tab Down Down; sleep 0.3; xdotool key Return; sleep 0.5;
 xdotool key Escape; sleep 0.3
 xdotool key alt+space; sleep 0.3; xdotool key m; sleep 0.2; xdotool key Right Right Right Right Right Down Down Down; xdotool key Return; sleep 0.4; shot 09-moved-by-keyboard
 xdotool key alt+space; sleep 0.3; xdotool key n; sleep 0.5
-xdotool mousemove 187 715 click 1; sleep 0.5; shot 10-icon-menu
+xdotool mousemove 262 715 click 1; sleep 0.5; shot 10-icon-menu
 xdotool key Escape; sleep 0.3
-xdotool mousemove 187 715 click --repeat 2 --delay 80 1; sleep 0.5
+xdotool mousemove 262 715 click --repeat 2 --delay 80 1; sleep 0.5
 xdotool mousemove 900 600 click --repeat 2 --delay 80 1; sleep 0.5; shot 11-desktop-double-click
 xdotool key Escape; sleep 0.3
 xdotool key alt+f; sleep 0.3; xdotool key r; sleep 0.4

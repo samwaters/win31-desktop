@@ -13,7 +13,7 @@ DialogWindow {
 
     function show() {
         original = { tracking: Config.mouseTracking, click: Config.doubleClickSpeed,
-                     swap: Config.swapMouseButtons, trails: Config.mouseTrails }
+                     swap: Config.swapMouseButtons, trails: Config.mouseTrails, tap: Config.tapToClick }
         testInverted = false
         open()
     }
@@ -44,14 +44,15 @@ DialogWindow {
 
     title: "Mouse"
     clientWidth: Theme.dluX(200)
-    clientHeight: Theme.dluY(108)
-    focusChain: [trackingBar, clickBar, swapBox, trailsBox, okButton, cancelButton, helpButton]
+    clientHeight: Theme.dluY(122)
+    focusChain: [trackingBar, clickBar, swapBox, trailsBox, tapBox, okButton, cancelButton, helpButton]
     initialFocus: trackingBar
     onAccepted: {
         Config.save("Windows", "MouseTracking", Config.mouseTracking)
         Config.save("Windows", "DoubleClickSpeed", Config.doubleClickSpeed)
         Config.save("Windows", "SwapMouseButtons", Config.swapMouseButtons)
         Config.save("Windows", "MouseTrails", Config.mouseTrails)
+        Config.save("Windows", "TapToClick", Config.tapToClick)
         close()
     }
     onRejected: {
@@ -59,6 +60,7 @@ DialogWindow {
         Config.doubleClickSpeed = original.click
         Config.swapMouseButtons = original.swap
         Config.mouseTrails = original.trails
+        Config.tapToClick = original.tap
         close()
     }
 
@@ -178,6 +180,19 @@ DialogWindow {
         onToggled: {
             Config.mouseTrails = checked
             checked = Qt.binding(function () { return Config.mouseTrails })
+        }
+    }
+
+    // Not in the original, which knew no touch pads: a tap counts as a click.
+    CheckBox {
+        id: tapBox
+        x: Theme.dluX(104); y: Theme.dluY(106); width: implicitWidth; height: Theme.dluY(12)
+        text: "T&ap to Click"
+        enabled: inputSettings.touchPad
+        checked: Config.tapToClick
+        onToggled: {
+            Config.tapToClick = checked
+            checked = Qt.binding(function () { return Config.tapToClick })
         }
     }
 

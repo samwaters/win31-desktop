@@ -39,10 +39,21 @@ if [ -n "${FAKE_UDISKS:-}" ]; then
 fi
 disks() { echo "$1" >/tmp/win31de-disks; }
 
+# With SESSION_BUS set, the desktop and the programs it starts share a
+# session bus, as they do after a real login. The Keychain's password stores
+# live on it.
+if [ -n "${SESSION_BUS:-}" ]; then
+    DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address)
+    export DBUS_SESSION_BUS_ADDRESS
+    export XDG_CURRENT_DESKTOP=Win31DE
+fi
+
 # XVFB_OPTIONS can add, for example, "-dpi 192" to imitate a dense screen.
 Xvfb :99 -screen 0 "${SCREEN:-1024x768}x24" -nolisten tcp ${XVFB_OPTIONS:-} >/dev/null 2>&1 &
 xvfb=$!
 sleep 1
+# A scenario that restarts the desktop gives it the same options again.
+WIN31DE_OPTIONS="$*"
 QT_QPA_PLATFORM=xcb "$build/win31de-compositor" --size "${SCREEN:-1024x768}" "$@" >"$out/compositor.log" 2>&1 &
 compositor=$!
 trap 'kill $compositor $xvfb 2>/dev/null || true' EXIT

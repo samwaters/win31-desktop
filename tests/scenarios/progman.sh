@@ -26,7 +26,7 @@ xdotool keydown alt key Tab; sleep 0.2; xdotool keyup alt; sleep 0.4
 xdotool key shift+F4; sleep 0.5; shot 13-groups-tiled
 xdotool key alt+f; sleep 0.3; xdotool key x; sleep 0.4; xdotool key Return; sleep 1
 cat "$HOME/.config/win31de/progman.json" | head -40 > "$out/state-head.txt"
-QT_QPA_PLATFORM=xcb "$WIN31DE_BUILD/win31de-compositor" >"$out/compositor2.log" 2>&1 &
+QT_QPA_PLATFORM=xcb "$WIN31DE_BUILD/win31de-compositor" --size "${SCREEN:-1024x768}" $WIN31DE_OPTIONS >"$out/compositor2.log" 2>&1 &
 second=$!
 sleep 3; shot 14-restarted
 kill $second

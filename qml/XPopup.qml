@@ -33,13 +33,17 @@ WaylandQuickItem {
             WindowManager.clientHover -= 1
     }
 
-    // XWayland ignores the wheel as Qt's seat sends it, so it is turned
-    // into the button presses X11 programs know (see XWayland.scroll).
+    // XWayland ignores the wheel as Qt's seat sends it, so it is sent
+    // another way (see DesktopServices.scroll and XWayland.wheelButtons).
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         cursorShape: undefined
-        enabled: xwayland.wheelButtons
-        onWheel: (wheel) => xwayland.scroll(wheel.angleDelta.x, wheel.angleDelta.y)
+        onWheel: (wheel) => {
+            if (xwayland.wheelButtons)
+                xwayland.scroll(wheel.angleDelta.x, wheel.angleDelta.y)
+            else
+                desktopServices.scroll(popup, wheel.angleDelta.x, wheel.angleDelta.y, true)
+        }
     }
 }

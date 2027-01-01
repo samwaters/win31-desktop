@@ -27,7 +27,7 @@ drag 1567 835 1587 875;              shot 03-sized-by-border
 double_click 400 126;                shot 04-maximized
 double_click 400 30;                 shot 05-restored
 xdotool mousemove 1482 126 click 1; sleep 1; shot 06-minimized
-double_click 113 952;                 shot 07-restored-from-icon
+double_click 263 952;                 shot 07-restored-from-icon
 xdotool key alt+space; sleep 0.5;    shot 08-system-menu
 xdotool key Escape; sleep 0.3
 drag 400 126 340 176;                shot 09-moved-by-header-bar

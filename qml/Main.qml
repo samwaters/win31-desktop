@@ -42,8 +42,14 @@ WaylandCompositor {
     }
 
     onCreatedChanged: {
-        if (created)
+        if (created) {
             decorations.start(compositor)
+            clientKeyboards.start(compositor)
+            desktopServices.announceEnvironment()
+            // The password store that was picked runs from the start, for
+            // the programs that save their passwords in it.
+            keychain.start()
+        }
         if (created && startupOptions.xwayland)
             xwayland.start(compositor)
     }
@@ -279,6 +285,7 @@ WaylandCompositor {
 
                     // Before Program Manager, which is then the one in front.
                     // The first to park its icon is the last one listed.
+                    KeychainWindow {}
                     DrivesWindow {}
                     NetworkWindow {}
                     ProgramManager {

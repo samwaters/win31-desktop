@@ -35,6 +35,7 @@ BuildRequires:  cmake(Qt6WaylandCompositor)
 BuildRequires:  cmake(Qt6WaylandScannerTools)
 BuildRequires:  cmake(Qt6Widgets)
 BuildRequires:  pkgconfig(libdrm)
+BuildRequires:  pkgconfig(libgcrypt)
 BuildRequires:  pkgconfig(libinput)
 BuildRequires:  pkgconfig(libseat)
 BuildRequires:  pkgconfig(libudev)
@@ -58,12 +59,14 @@ Requires:       qt6-wayland-imports
 Requires:       xwayland
 Recommends:     NetworkManager
 Recommends:     dbus-1-daemon
+Recommends:     (gnome-keyring or kwalletd6)
 %else
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtwayland
 Requires:       xorg-x11-server-Xwayland
 Recommends:     NetworkManager
 Recommends:     dbus-daemon
+Recommends:     (gnome-keyring or kf6-kwallet)
 %endif
 Recommends:     fontconfig
 Recommends:     udisks2
@@ -71,7 +74,7 @@ Recommends:     udisks2
 %description
 A desktop environment that looks and behaves like Windows 3.1: Program
 Manager with its groups, the original window frames, menus and dialogs, Task
-List, Control Panel, and Network and Drives windows. It is a Wayland compositor built on
+List, Control Panel, and Network, Drives and Keychain windows. It is a Wayland compositor built on
 Qt 6, and runs X11 programs through Xwayland.
 
 After installing, choose "Win31DE" from the session list of the display

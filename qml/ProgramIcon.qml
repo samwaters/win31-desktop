@@ -10,7 +10,7 @@ Item {
     readonly property var kinds: ({
         "progman": progman, "group": group, "terminal": terminal, "files": files,
         "demo": demo, "calendar": calendar, "notepad": notepad, "setup": setup,
-        "network": network, "drives": drives, "control": control, "color": colorIcon, "fonts": fonts,
+        "network": network, "drives": drives, "keychain": keychain, "control": control, "color": colorIcon, "fonts": fonts,
         "mouse": mouse, "desktop": desktopIcon, "keyboard": keyboard, "datetime": datetime,
         "cursors": cursors, "exclamation": exclamation
     })
@@ -218,6 +218,32 @@ Item {
             Rectangle { x: 15; y: 23; width: 10; height: 7; color: "#ffffff" }
             Rectangle { x: 16; y: 25; width: 8; height: 1; color: "#808080" }
             Rectangle { x: 16; y: 27; width: 8; height: 1; color: "#808080" }
+        }
+    }
+
+    // Keychain: two keys, a brass one over a steel one.
+    Component {
+        id: keychain
+        Item {
+            Rectangle { x: 3; y: 16; width: 13; height: 13; radius: 6; color: "#c0c0c0"; border.color: "#000000"; antialiasing: false }
+            Rectangle { x: 7; y: 20; width: 5; height: 5; radius: 2; color: "#000000"; antialiasing: false }
+            Rectangle { x: 15; y: 20; width: 16; height: 5; color: "#000000" }
+            Rectangle { x: 15; y: 21; width: 15; height: 3; color: "#c0c0c0" }
+            Rectangle { x: 15; y: 21; width: 15; height: 1; color: "#ffffff" }
+            Rectangle { x: 22; y: 24; width: 3; height: 4; color: "#000000" }
+            Rectangle { x: 23; y: 24; width: 1; height: 3; color: "#c0c0c0" }
+            Rectangle { x: 26; y: 24; width: 3; height: 5; color: "#000000" }
+            Rectangle { x: 27; y: 24; width: 1; height: 4; color: "#c0c0c0" }
+
+            Rectangle { x: 1; y: 2; width: 13; height: 13; radius: 6; color: "#ffff00"; border.color: "#000000"; antialiasing: false }
+            Rectangle { x: 5; y: 6; width: 5; height: 5; radius: 2; color: "#000000"; antialiasing: false }
+            Rectangle { x: 13; y: 6; width: 16; height: 5; color: "#000000" }
+            Rectangle { x: 13; y: 7; width: 15; height: 3; color: "#ffff00" }
+            Rectangle { x: 13; y: 9; width: 15; height: 1; color: "#808000" }
+            Rectangle { x: 20; y: 10; width: 3; height: 4; color: "#000000" }
+            Rectangle { x: 21; y: 10; width: 1; height: 3; color: "#ffff00" }
+            Rectangle { x: 24; y: 10; width: 3; height: 5; color: "#000000" }
+            Rectangle { x: 25; y: 10; width: 1; height: 4; color: "#ffff00" }
         }
     }
 

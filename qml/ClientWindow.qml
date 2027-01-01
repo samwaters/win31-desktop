@@ -12,8 +12,15 @@ DesktopWindow {
     required property int index
     readonly property var toplevel: shellSurface.toplevel
     property bool fullScreen: false
-    // Set while the application itself is dragging or resizing its window.
+    // Set while the application itself is resizing its window, or moving it.
     property bool clientDriven: false
+    property bool moving: false
+    property point pressPointer
+    property point pressPosition
+    function followPointer() {
+        x = pressPosition.x + Math.round(WindowManager.pointerX - pressPointer.x)
+        y = pressPosition.y + Math.round(WindowManager.pointerY - pressPointer.y)
+    }
     property int resizeEdges: 0
     property real anchorRight: 0
     property real anchorBottom: 0
@@ -150,9 +157,14 @@ DesktopWindow {
         x = position.x
         y = position.y
         // Marking every edge as tiled makes clients that draw their own frame
-        // leave out its shadow and rounded corners.
-        toplevel.sendConfigure(Qt.size(0, 0), [XdgToplevel.TiledLeftState, XdgToplevel.TiledRightState,
-                                               XdgToplevel.TiledTopState, XdgToplevel.TiledBottomState])
+        // leave out its shadow and rounded corners. The window has usually
+        // been given the keyboard by now, and this must go on saying so: a
+        // program told it is not the active window may ignore what is typed.
+        var states = [XdgToplevel.TiledLeftState, XdgToplevel.TiledRightState,
+                      XdgToplevel.TiledTopState, XdgToplevel.TiledBottomState]
+        if (WindowManager.activeWindow === client)
+            states.push(XdgToplevel.ActivatedState)
+        toplevel.sendConfigure(Qt.size(0, 0), states)
         if (startMinimized)
             WindowManager.minimize(client)
     }
@@ -164,9 +176,36 @@ DesktopWindow {
                 client.kdeMode = decorations.mode(surface)
         }
     }
+    // A program that draws its own title bar asks for the window to be moved
+    // when the bar is dragged, a little after the button went down. The
+    // window is kept where it was under the pointer at that moment, so it
+    // does not lag behind by however far the pointer had gone by then.
+    Connections {
+        target: pointerShape
+        function onButtonDownChanged() {
+            if (pointerShape.buttonDown) {
+                client.pressPointer = Qt.point(WindowManager.pointerX, WindowManager.pointerY)
+                client.pressPosition = Qt.point(client.x, client.y)
+            } else {
+                client.moving = false
+                client.clientDriven = false
+            }
+        }
+    }
+    Connections {
+        target: WindowManager
+        enabled: client.moving
+        function onPointerXChanged() { client.followPointer() }
+        function onPointerYChanged() { client.followPointer() }
+    }
     Connections {
         target: client.toplevel
-        function onStartMove() { client.clientDriven = true }
+        function onStartMove() {
+            if (pointerShape.buttonDown && !client.fullScreen && !client.maximized) {
+                client.moving = true
+                client.followPointer()
+            }
+        }
         function onStartResize() { client.clientDriven = true }
         function onSetMaximized() { WindowManager.maximize(client) }
         function onUnsetMaximized() { WindowManager.unmaximize(client) }
@@ -175,10 +214,14 @@ DesktopWindow {
         function onUnsetFullscreen() { client.setFullScreen(false) }
     }
 
-    // Qt moves `moveItem` for a drag the application starts, but also when a
-    // window is maximized or restored. This stand-in passes on only the former.
+    // Qt moves `moveItem` when the application resizes its window from the
+    // left or top, but also when it moves it and when it is maximized or
+    // restored. This stand-in passes on only the first; a move is followed
+    // above. It belongs to the desktop, not to the window: Qt works out where
+    // to put it from where it is, which must not change as the window moves.
     Item {
         id: moveProxy
+        parent: client.parent
         visible: false
         onXChanged: {
             if (client.clientDriven)
@@ -226,6 +269,17 @@ DesktopWindow {
                 if (hover.hovered)
                     WindowManager.clientHover -= 1
             }
+
+            // The wheel is passed on exactly (see DesktopServices.scroll). It
+            // lies over the program's sub-surfaces, which would otherwise
+            // take the wheel themselves.
+            MouseArea {
+                anchors.fill: parent
+                z: 1000000
+                acceptedButtons: Qt.NoButton
+                cursorShape: undefined
+                onWheel: (wheel) => desktopServices.scroll(surfaceItem, wheel.angleDelta.x, wheel.angleDelta.y)
+            }
         }
     }
 
@@ -261,6 +315,17 @@ DesktopWindow {
             Component.onDestruction: {
                 if (popupHover.hovered)
                     WindowManager.clientHover -= 1
+            }
+
+            // The wheel is passed on exactly (see DesktopServices.scroll). It
+            // lies over the program's sub-surfaces, which would otherwise
+            // take the wheel themselves.
+            MouseArea {
+                anchors.fill: parent
+                z: 1000000
+                acceptedButtons: Qt.NoButton
+                cursorShape: undefined
+                onWheel: (wheel) => desktopServices.scroll(popupItem, wheel.angleDelta.x, wheel.angleDelta.y)
             }
         }
     }

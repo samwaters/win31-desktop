@@ -317,8 +317,18 @@ void SeatInput::setLeftHanded(bool leftHanded)
         configurePointer(device);
 }
 
+void SeatInput::setTapToClick(bool tap)
+{
+    m_tapToClick = tap;
+    for (libinput_device *device : std::as_const(m_pointers))
+        configurePointer(device);
+}
+
 void SeatInput::configurePointer(libinput_device *device)
 {
+    if (libinput_device_config_tap_get_finger_count(device) > 0)
+        libinput_device_config_tap_set_enabled(device, m_tapToClick ? LIBINPUT_CONFIG_TAP_ENABLED
+                                                                     : LIBINPUT_CONFIG_TAP_DISABLED);
     if (libinput_device_config_accel_is_available(device))
         libinput_device_config_accel_set_speed(device, m_pointerSpeed);
     if (libinput_device_config_left_handed_is_available(device))
@@ -349,6 +359,10 @@ void SeatInput::processEvent(libinput_event *event)
                 configurePointer(device);
             } else {
                 m_pointers.removeAll(device);
+            }
+            if (libinput_device_config_tap_get_finger_count(device) > 0) {
+                m_touchPads += change;
+                emit touchPadsChanged();
             }
         }
         if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_KEYBOARD))
@@ -404,10 +418,10 @@ void SeatInput::processScroll(libinput_event *event)
     const auto amount = [scroll, wheel](libinput_pointer_axis axis) {
         if (!libinput_event_pointer_has_axis(scroll, axis))
             return 0.0;
-        // A wheel reports 120 a notch. Fingers report a distance, of which
-        // 15 counts as one notch.
+        // A wheel reports 120 a notch. Fingers report a distance, which
+        // applications expect as it is: they take ten as one notch.
         return wheel ? libinput_event_pointer_get_scroll_value_v120(scroll, axis)
-                     : libinput_event_pointer_get_scroll_value(scroll, axis) * 8.0;
+                     : libinput_event_pointer_get_scroll_value(scroll, axis) * 12.0;
     };
     m_scrollRemainder -= QPointF(amount(LIBINPUT_POINTER_AXIS_SCROLL_HORIZONTAL),
                                  amount(LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));

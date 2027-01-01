@@ -1,6 +1,10 @@
 #include "desktop_services.h"
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusPendingCall>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -16,7 +20,12 @@
 #include <QWaylandCompositor>
 #include <QWaylandQuickItem>
 #include <QWaylandSeat>
+#include <QWaylandSurface>
 #include <QWaylandView>
+
+#include <cstring>
+#include <wayland-server-core.h>
+#include <wayland-server-protocol.h>
 
 #include "icon_provider.h"
 
@@ -36,6 +45,45 @@ QString expandHome(const QString &text)
 DesktopServices::DesktopServices(QObject *parent)
     : QObject(parent)
 {
+}
+
+void DesktopServices::setX11Display(const QString &display)
+{
+    m_x11Display = display;
+    announceEnvironment();
+}
+
+void DesktopServices::announceEnvironment()
+{
+    // Run inside somebody else's session, for a look, the bus is theirs
+    // and their helpers belong on their display.
+    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP") != QLatin1String("Win31DE"))
+        return;
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    const QProcessEnvironment environment = clientEnvironment();
+    QMap<QString, QString> values;
+    QStringList assignments;
+    for (const char *name : {"WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"}) {
+        const QString key = QLatin1String(name);
+        if (!environment.contains(key))
+            continue;
+        values.insert(key, environment.value(key));
+        assignments.append(key + QLatin1Char('=') + environment.value(key));
+    }
+    qDBusRegisterMetaType<QMap<QString, QString>>();
+    QDBusMessage update = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("UpdateActivationEnvironment"));
+    update << QVariant::fromValue(values);
+    bus.asyncCall(update);
+    // Where the user's systemd starts those helpers, it is the one to tell.
+    QDBusMessage manager = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.systemd1"), QStringLiteral("/org/freedesktop/systemd1"),
+        QStringLiteral("org.freedesktop.systemd1.Manager"), QStringLiteral("SetEnvironment"));
+    manager << assignments;
+    bus.asyncCall(manager);
 }
 
 QString DesktopServices::stateFile() const
@@ -368,4 +416,45 @@ void DesktopServices::adjustClock(qint64 milliseconds)
     const QDateTime target = QDateTime::currentDateTime().addMSecs(milliseconds);
     process->start(program, {QStringLiteral("--no-ask-password"), QStringLiteral("set-time"),
                              target.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))});
+}
+
+namespace {
+struct AxisEvent {
+    quint32 time;
+    wl_fixed_t horizontal;
+    wl_fixed_t vertical;
+    bool frame;
+};
+
+wl_iterator_result sendAxis(wl_resource *resource, void *data)
+{
+    const auto *event = static_cast<const AxisEvent *>(data);
+    if (std::strcmp(wl_resource_get_class(resource), "wl_pointer") != 0)
+        return WL_ITERATOR_CONTINUE;
+    if (event->horizontal != 0)
+        wl_pointer_send_axis(resource, event->time, WL_POINTER_AXIS_HORIZONTAL_SCROLL, event->horizontal);
+    if (event->vertical != 0)
+        wl_pointer_send_axis(resource, event->time, WL_POINTER_AXIS_VERTICAL_SCROLL, event->vertical);
+    if (event->frame)
+        wl_pointer_send_frame(resource);
+    return WL_ITERATOR_CONTINUE;
+}
+}
+
+void DesktopServices::scroll(QQuickItem *item, qreal horizontal, qreal vertical, bool frame)
+{
+    auto *surfaceItem = qobject_cast<QWaylandQuickItem *>(item);
+    if (!surfaceItem || !surfaceItem->surface() || !surfaceItem->compositor())
+        return;
+    QWaylandSeat *seat = surfaceItem->compositor()->defaultSeat();
+    QWaylandView *focus = seat ? seat->mouseFocus() : nullptr;
+    // The program's own sub-surfaces count as the program.
+    if (!focus || !focus->surface() || focus->surface()->client() != surfaceItem->surface()->client())
+        return;
+    // One notch is ten of the protocol's units, towards the user being positive.
+    AxisEvent event{surfaceItem->compositor()->currentTimeMsecs(), wl_fixed_from_double(-horizontal / 12.0),
+                    wl_fixed_from_double(-vertical / 12.0), frame};
+    if (event.horizontal == 0 && event.vertical == 0)
+        return;
+    wl_client_for_each_resource(focus->surface()->waylandClient(), sendAxis, &event);
 }

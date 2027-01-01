@@ -52,4 +52,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         dbus-daemon python3-dbus python3-gi \
     && rm -rf /var/lib/apt/lists/*
 
+# Firefox, for checking a program that draws into a sub-surface of its own
+# window: typing into it, and dragging it by its own title bar.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        firefox-esr \
+    && rm -rf /var/lib/apt/lists/*
+
+# The two password stores the Keychain window can use, GNOME Keyring and
+# KDE Wallet, with libsecret's command-line tool to play the part of a
+# program that saves a password, and libgcrypt for the encrypted session.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gnome-keyring kwallet6 libqca-qt6-plugins libsecret-tools libgcrypt20-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

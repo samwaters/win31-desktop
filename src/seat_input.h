@@ -43,6 +43,11 @@ public:
     // Both are applied to every mouse now present and to any that appears.
     void setPointerSpeed(double speed);
     void setLeftHanded(bool leftHanded);
+    // Whether a tap on a touch pad counts as a click: one finger for the
+    // left button, two for the right, three for the middle.
+    void setTapToClick(bool tap);
+    // Whether any device present can be tapped.
+    bool hasTouchPad() const { return m_touchPads > 0; }
 
     // Only to be called by the seat and libinput callbacks.
     void seatEnabled();
@@ -54,6 +59,7 @@ signals:
     // The user asked for another virtual terminal; sent before the keys held
     // for that are let go, so the desktop can ignore the Alt among them.
     void leavingSession();
+    void touchPadsChanged();
 
 private:
     explicit SeatInput(libseat *seat);
@@ -95,4 +101,6 @@ private:
     QVector<libinput_device *> m_pointers;
     double m_pointerSpeed = 0;
     bool m_leftHanded = false;
+    bool m_tapToClick = false;
+    int m_touchPads = 0;
 };

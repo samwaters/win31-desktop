@@ -39,6 +39,13 @@ InputSettings::InputSettings(SeatInput *seat, QObject *parent)
     m_repeatTimer.setTimerType(Qt::PreciseTimer);
     connect(&m_repeatTimer, &QTimer::timeout, this, &InputSettings::repeat);
     qGuiApp->installEventFilter(this);
+    if (m_seat)
+        connect(m_seat, &SeatInput::touchPadsChanged, this, &InputSettings::touchPadChanged);
+}
+
+bool InputSettings::touchPad() const
+{
+    return m_seat && m_seat->hasTouchPad();
 }
 
 // The keyboard's own typematic table: 30 characters a second at one end,
@@ -70,6 +77,12 @@ void InputSettings::setSwapButtons(bool swap)
 {
     if (m_seat)
         m_seat->setLeftHanded(swap);
+}
+
+void InputSettings::setTapToClick(bool tap)
+{
+    if (m_seat)
+        m_seat->setTapToClick(tap);
 }
 
 int InputSettings::idleSeconds() const

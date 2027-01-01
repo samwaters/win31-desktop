@@ -60,11 +60,12 @@ Item {
     // The whole window counts as under the pointer, so that what lies behind
     // it does not: without this an application would go on reacting to the
     // mouse, and changing the pointer's shape, through a window in front of
-    // it. The wheel stops here for the same reason. It is the first child,
-    // so everything else in the window comes before it.
+    // it. Clicks and the wheel stop here for the same reason: a click on an
+    // empty part of the window must not reach the window or desktop behind.
+    // It is the first child, so everything else in the window comes before it.
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.AllButtons
         hoverEnabled: true
         onWheel: (wheel) => { wheel.accepted = true }
     }

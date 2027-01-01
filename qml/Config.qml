@@ -25,6 +25,7 @@ QtObject {
     property bool swapMouseButtons: settings.flag("Windows", "SwapMouseButtons", false)
     property int mouseTracking: limited(settings.number("Windows", "MouseTracking", 2), 0, 6)
     property bool mouseTrails: settings.flag("Windows", "MouseTrails", false)
+    property bool tapToClick: settings.flag("Windows", "TapToClick", false)
     property int keyboardSpeed: limited(settings.number("Windows", "KeyboardSpeed", 31), 0, 31)
     property int keyboardDelay: limited(settings.number("Windows", "KeyboardDelay", 2), 0, 3)
     property string screenSaver: settings.text("Windows", "ScreenSaver", "(None)")
@@ -114,6 +115,7 @@ QtObject {
     onCursorBlinkRateChanged: inputSettings.setCursorBlinkRate(cursorBlinkRate)
     onMouseTrackingChanged: inputSettings.setPointerSpeed(mouseTracking)
     onSwapMouseButtonsChanged: inputSettings.setSwapButtons(swapMouseButtons)
+    onTapToClickChanged: inputSettings.setTapToClick(tapToClick)
 
     Component.onCompleted: {
         if (!settings.flag("Desktop", "PatternsListed", false)) {
@@ -126,5 +128,6 @@ QtObject {
         inputSettings.setCursorBlinkRate(cursorBlinkRate)
         inputSettings.setPointerSpeed(mouseTracking)
         inputSettings.setSwapButtons(swapMouseButtons)
+        inputSettings.setTapToClick(tapToClick)
     }
 }

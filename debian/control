@@ -6,6 +6,7 @@ Build-Depends: debhelper-compat (= 13),
                cmake,
                pkgconf,
                libdrm-dev,
+               libgcrypt20-dev,
                libinput-dev,
                libmtdev-dev,
                libseat-dev,
@@ -35,13 +36,14 @@ Depends: qml6-module-qtqml,
          ${shlibs:Depends}
 Recommends: dbus-daemon | dbus,
             fontconfig,
+            gnome-keyring | kwallet6,
             network-manager,
             qt6-wayland,
             udisks2
 Description: Windows 3.1 style desktop for Wayland
  A desktop environment that looks and behaves like Windows 3.1: Program
  Manager with its groups, the original window frames, menus and dialogs, Task
- List, Control Panel, and Network and Drives windows. It is a Wayland compositor built on
+ List, Control Panel, and Network, Drives and Keychain windows. It is a Wayland compositor built on
  Qt 6, and runs X11 programs through Xwayland.
  .
  After installing, choose "Win31DE" from the session list of the display

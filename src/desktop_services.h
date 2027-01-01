@@ -29,13 +29,20 @@ public:
 
     // Name of the Wayland socket this compositor listens on.
     QString socketName() const { return m_socketName; }
+    // The environment programs started by the desktop run in: it points
+    // them at this desktop's display.
+    QProcessEnvironment clientEnvironment() const;
     QString stateFile() const;
     QString homePath() const;
     // Whether this system can be shut down or restarted from here.
     bool powerActions() const;
 
     // X11 display served by XWayland, handed to programs once it is running.
-    void setX11Display(const QString &display) { m_x11Display = display; }
+    void setX11Display(const QString &display);
+    // Tells the session bus where this desktop's display is, so that the
+    // helpers the bus starts by itself (a password store's own prompt, for
+    // one) open their windows here. Only done when this is the session.
+    Q_INVOKABLE void announceEnvironment();
 
     Q_INVOKABLE QVariantMap loadState() const;
     Q_INVOKABLE bool saveState(const QVariantMap &state);
@@ -77,6 +84,16 @@ public:
     // and a turn of the wheel would go to the wrong place.
     Q_INVOKABLE void pointerEntered(QQuickItem *item, const QPointF &position);
 
+    // Passes a turn of the wheel, or fingers moved on a touch pad, to the
+    // program under the pointer, in wheel units (120 a notch, positive away
+    // from the user or to the left). Qt's own seat rounds each event down to
+    // a tenth of a notch, which loses a slow scroll altogether and makes a
+    // faster one jerky; here the exact amount is sent. `frame` ends the
+    // event with the marker XWayland waits for before acting on it. Qt's
+    // seat is too old a version to include that marker, so strictly it is
+    // not XWayland's to receive, but XWayland acts on nothing without it.
+    Q_INVOKABLE void scroll(QQuickItem *item, qreal horizontal, qreal vertical, bool frame = false);
+
     // Moves the computer's clock by this many milliseconds. The system's
     // time service does it, and may refuse; `clockFailed` then says why.
     Q_INVOKABLE void adjustClock(qint64 milliseconds);
@@ -88,7 +105,6 @@ signals:
 private:
     const QList<DesktopEntry> &entries();
     QString findTerminal() const;
-    QProcessEnvironment clientEnvironment() const;
 
     QString m_socketName = QStringLiteral("win31de-0");
     QString m_x11Display;
